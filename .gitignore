@@ -1,6 +1,9 @@
 node_modules
 package-lock.json
-pnpm-lock.yaml
 dist
 .nuxt
+.output
 .data
+
+AGENTS.md
+.env
