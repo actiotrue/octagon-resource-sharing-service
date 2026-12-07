@@ -1,6 +1,9 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  modules: ['@baptistecrouzet/nuxt-oxlint'],
+  modules: ['@baptistecrouzet/nuxt-oxlint', '@nuxt/icon/module'],
+  runtimeConfig: {
+    sessionPassword: '',
+  },
   oxlint: {
     checker: true,
   },

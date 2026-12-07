@@ -3,23 +3,48 @@ useHead({
   title: 'Регистрация — СБР',
 })
 
-const { show } = useNotice()
+definePageMeta({
+  middleware: 'guest',
+})
+
+const { register } = useAuth()
 const name = ref('')
 const email = ref('')
 const password = ref('')
+const pending = ref(false)
+const errorMessage = ref('')
 
-function submit() {
+async function submit() {
+  if (pending.value) {
+    return
+  }
+
+  errorMessage.value = ''
+
   if (!name.value.trim() || !email.value.trim() || !password.value) {
-    show('Заполните все поля.')
+    errorMessage.value = 'Заполните все поля.'
     return
   }
 
   if (password.value.length < 8) {
-    show('Пароль должен содержать не менее 8 символов.')
+    errorMessage.value = 'Пароль должен содержать не менее 8 символов.'
     return
   }
 
-  show('Регистрация будет подключена на следующем этапе.')
+  pending.value = true
+
+  try {
+    await register({
+      name: name.value.trim(),
+      email: email.value.trim(),
+      password: password.value,
+    })
+    await navigateTo('/spaces')
+  } catch (error) {
+    errorMessage.value = getApiErrorMessage(error, 'Не удалось создать аккаунт. Попробуйте ещё раз.')
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 
@@ -32,12 +57,28 @@ function submit() {
     <form @submit.prevent="submit">
       <label class="form-field">
         <span class="form-label">Имя и фамилия</span>
-        <input v-model="name" class="form-input" type="text" name="name" autocomplete="name" placeholder="Иван Иванов" required />
+        <input
+          v-model="name"
+          class="form-input"
+          type="text"
+          name="name"
+          autocomplete="name"
+          placeholder="Иван Иванов"
+          required
+        />
       </label>
 
       <label class="form-field">
         <span class="form-label">Email</span>
-        <input v-model="email" class="form-input" type="email" name="email" autocomplete="email" placeholder="you@example.com" required />
+        <input
+          v-model="email"
+          class="form-input"
+          type="email"
+          name="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          required
+        />
       </label>
 
       <label class="form-field">
@@ -55,12 +96,14 @@ function submit() {
         <span class="form-hint">Пароль хранится только в виде scrypt-хэша.</span>
       </label>
 
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+
       <div class="form-actions">
-        <UiButton type="submit">Зарегистрироваться</UiButton>
+        <UiButton type="submit" :disabled="pending">
+          {{ pending ? 'Создаём аккаунт…' : 'Зарегистрироваться' }}
+        </UiButton>
         <NuxtLink to="/login" class="form-link">Уже есть аккаунт? Войти</NuxtLink>
       </div>
-
-      <p class="form-note">После подключения авторизации новый аккаунт сразу получит доступ к бронированию.</p>
     </form>
   </AuthPanel>
 </template>

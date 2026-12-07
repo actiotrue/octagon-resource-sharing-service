@@ -16,9 +16,6 @@ import { hashPassword } from '../utils/password'
 const ids = {
   users: {
     admin: '00000000-0000-4000-8000-000000000001',
-    ivanov: '00000000-0000-4000-8000-000000000002',
-    remoguzina: '00000000-0000-4000-8000-000000000003',
-    petrov: '00000000-0000-4000-8000-000000000004',
   },
   resources: {
     coworking: '10000000-0000-4000-8000-000000000001',
@@ -43,9 +40,23 @@ const ids = {
   },
   notifications: {
     inviteAdmin: '50000000-0000-4000-8000-000000000001',
-    inviteRemoguzina: '50000000-0000-4000-8000-000000000002',
   },
 } as const
+
+function getAdminCredentials(): { email: string; password: string } {
+  const email = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase()
+  const password = process.env.ADMIN_PASSWORD ?? ''
+
+  if (!email || !email.includes('@')) {
+    throw new Error('ADMIN_EMAIL должен быть задан в .env')
+  }
+
+  if (password.length < 8) {
+    throw new Error('ADMIN_PASSWORD должен содержать не менее 8 символов и быть задан в .env')
+  }
+
+  return { email, password }
+}
 
 function tomorrow(): string {
   const date = new Date()
@@ -55,10 +66,8 @@ function tomorrow(): string {
 
 async function seed() {
   const demoDate = tomorrow()
-  const [adminPassword, userPassword] = await Promise.all([
-    hashPassword('admin12345'),
-    hashPassword('user12345'),
-  ])
+  const adminCredentials = getAdminCredentials()
+  const adminPassword = await hashPassword(adminCredentials.password)
 
   await db.transaction(async (tx) => {
     await tx
@@ -67,36 +76,10 @@ async function seed() {
         {
           id: ids.users.admin,
           name: 'Администратор',
-          email: 'admin@sbr.local',
+          email: adminCredentials.email,
           passwordHash: adminPassword,
           role: 'admin',
           calendarToken: 'seed-admin-calendar-token',
-        },
-        {
-          id: ids.users.ivanov,
-          name: 'Иван Иванов',
-          email: 'ivanov@sbr.local',
-          passwordHash: userPassword,
-          role: 'user',
-          avatarUrl: '/images/people-ivanov.jpg',
-          calendarToken: 'seed-ivanov-calendar-token',
-        },
-        {
-          id: ids.users.remoguzina,
-          name: 'Анастасия Ремогузина',
-          email: 'remoguzina@sbr.local',
-          passwordHash: userPassword,
-          role: 'user',
-          avatarUrl: '/images/people-remoguzina.jpg',
-          calendarToken: 'seed-remoguzina-calendar-token',
-        },
-        {
-          id: ids.users.petrov,
-          name: 'Пётр Петров',
-          email: 'petrov@sbr.local',
-          passwordHash: userPassword,
-          role: 'user',
-          calendarToken: 'seed-petrov-calendar-token',
         },
       ])
       .onConflictDoUpdate({
@@ -184,10 +167,10 @@ async function seed() {
       .values([
         { resourceId: ids.resources.coworking, userId: ids.users.admin },
         { resourceId: ids.resources.meeting, userId: ids.users.admin },
-        { resourceId: ids.resources.camera, userId: ids.users.petrov },
-        { resourceId: ids.resources.light, userId: ids.users.petrov },
-        { resourceId: ids.resources.photographerIvanov, userId: ids.users.ivanov },
-        { resourceId: ids.resources.photographerRemoguzina, userId: ids.users.remoguzina },
+        { resourceId: ids.resources.camera, userId: ids.users.admin },
+        { resourceId: ids.resources.light, userId: ids.users.admin },
+        { resourceId: ids.resources.photographerIvanov, userId: ids.users.admin },
+        { resourceId: ids.resources.photographerRemoguzina, userId: ids.users.admin },
       ])
       .onConflictDoNothing()
 
@@ -197,7 +180,7 @@ async function seed() {
         {
           id: ids.events.shoot,
           title: 'Съёмки в Первомайском',
-          organizerId: ids.users.ivanov,
+          organizerId: ids.users.admin,
           comment: 'Съёмка для корпоративного календаря.',
         },
         {
@@ -223,7 +206,7 @@ async function seed() {
           id: ids.bookings.shoot,
           eventId: ids.events.shoot,
           resourceId: ids.resources.photographerIvanov,
-          createdBy: ids.users.ivanov,
+          createdBy: ids.users.admin,
           date: demoDate,
           startHour: 10,
           endHour: 12,
@@ -301,14 +284,8 @@ async function seed() {
           status: 'pending',
         },
         {
-          eventId: ids.events.shoot,
-          userId: ids.users.remoguzina,
-          role: 'participant',
-          status: 'pending',
-        },
-        {
           eventId: ids.events.meeting,
-          userId: ids.users.ivanov,
+          userId: ids.users.admin,
           role: 'participant',
           status: 'pending',
         },
@@ -321,15 +298,6 @@ async function seed() {
         {
           id: ids.notifications.inviteAdmin,
           userId: ids.users.admin,
-          eventId: ids.events.shoot,
-          bookingId: ids.bookings.shoot,
-          type: 'invitation',
-          title: 'Приглашение: Съёмки в Первомайском',
-          body: 'Вас пригласили на мероприятие «Съёмки в Первомайском» в ресурсе «Иван Иванов».',
-        },
-        {
-          id: ids.notifications.inviteRemoguzina,
-          userId: ids.users.remoguzina,
           eventId: ids.events.shoot,
           bookingId: ids.bookings.shoot,
           type: 'invitation',
@@ -351,8 +319,7 @@ async function seed() {
   })
 
   console.log(`Seed completed. Demo date: ${demoDate}`)
-  console.log('Admin: admin@sbr.local / admin12345')
-  console.log('User: ivanov@sbr.local / user12345')
+  console.log(`Admin: ${adminCredentials.email}`)
 }
 
 seed()

@@ -1,10 +1,10 @@
-export const APP_NAME = 'СБР'
-export const APP_TAGLINE = 'Сервис бронирования ресурсов'
-export const APP_DESCRIPTION =
-  'Бронируйте пространства, технику и специалистов в одном сервисе: выбирайте время, приглашайте коллег и избегайте пересечений.'
-
 export const USER_ROLES = ['user', 'admin'] as const
 export type UserRole = (typeof USER_ROLES)[number]
+
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  user: 'Пользователь',
+  admin: 'Администратор',
+}
 
 export const RESOURCE_TYPES = ['space', 'equipment', 'person'] as const
 export type ResourceType = (typeof RESOURCE_TYPES)[number]
@@ -60,7 +60,7 @@ export const APP_TIMEZONE = 'Asia/Irkutsk'
 export const NAV_ITEMS = [
   { label: 'Аппаратура', to: '/equipment' },
   { label: 'Люди', to: '/people' },
-  { label: 'Пространство', to: '/' },
+  { label: 'Пространство', to: '/spaces' },
   { label: 'Профиль', to: '/profile' },
 ] as const
 

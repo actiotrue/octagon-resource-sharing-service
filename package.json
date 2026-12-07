@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fontsource-variable/nunito-sans": "^5.3.0",
+    "@nuxt/icon": "2.6.5",
     "dotenv": "^18.0.10",
     "drizzle-orm": "1.0.0-rc.6",
     "naive-ui": "^2.45.3",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@baptistecrouzet/nuxt-oxlint": "^1.1.5",
+    "@iconify-json/material-symbols": "^1.2.102",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "1.0.0-rc.6",
     "oxlint": "^1.91.0",

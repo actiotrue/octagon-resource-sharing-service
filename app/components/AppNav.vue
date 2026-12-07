@@ -2,6 +2,21 @@
 import { NAV_ITEMS } from '~~/shared/constants'
 
 const route = useRoute()
+const { user } = useAuth()
+
+const initials = computed(() => {
+  const source = user.value?.name.trim()
+
+  if (!source) {
+    return 'С'
+  }
+
+  return source
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')
+})
 
 function isActive(path: string): boolean {
   return path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`)
@@ -11,10 +26,10 @@ function isActive(path: string): boolean {
 <template>
   <nav class="app-nav" aria-label="Основная навигация">
     <div class="app-nav__inner site-container">
-      <NuxtLink to="/" class="app-nav__brand" aria-label="СБР — на главную">
-        <AppLogo class="app-nav__brand-logo" />
-        <span class="app-nav__brand-text">СБР</span>
-      </NuxtLink>
+    <div class="app-anv__logo-container">
+      <AppLogo class="app-nav__brand-logo" />
+      <span class="app-nav__brand-text">СБР</span>
+    </div>
 
       <ul class="app-nav__list">
         <li v-for="item in NAV_ITEMS" :key="item.to">
@@ -29,12 +44,26 @@ function isActive(path: string): boolean {
         </li>
       </ul>
 
-      <NuxtLink to="/profile" class="app-nav__profile" aria-label="Профиль">
-        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <circle cx="16" cy="16" r="15.25" stroke="currentColor" stroke-width="1.5" />
-          <circle cx="16" cy="12" r="4.6" fill="currentColor" />
-          <path d="M6.8 26.2c1.5-4.4 5.1-6.8 9.2-6.8s7.7 2.4 9.2 6.8" fill="currentColor" />
-        </svg>
+      <NuxtLink
+        v-if="user"
+        to="/profile"
+        class="app-nav__profile"
+        :aria-label="`Профиль — ${user.name}`"
+      >
+        <img
+          v-if="user.avatarUrl"
+          class="app-nav__avatar"
+          :src="user.avatarUrl"
+          alt=""
+          width="38"
+          height="38"
+        />
+        <span v-else class="app-nav__avatar app-nav__avatar--initials" aria-hidden="true">
+          {{ initials }}
+        </span>
+      </NuxtLink>
+      <NuxtLink v-else to="/login" class="app-nav__profile" aria-label="Войти">
+        <Icon name="material-symbols:person" size="32px" />
       </NuxtLink>
     </div>
   </nav>
@@ -109,10 +138,16 @@ function isActive(path: string): boolean {
   color: var(--color-white);
 }
 
+.app-anv__logo-container{
+  display: flex;
+  align-items: center;
+  gap:16px;
+}
+
 .app-nav__profile {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 64px;
+  height: 64px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
@@ -127,6 +162,24 @@ function isActive(path: string): boolean {
 .app-nav__profile svg {
   width: 30px;
   height: 30px;
+}
+
+.app-nav__avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.app-nav__avatar--initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-sage-100);
+  color: var(--color-primary-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 @media (max-width: 860px) {

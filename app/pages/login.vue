@@ -3,17 +3,38 @@ useHead({
   title: 'Вход — СБР',
 })
 
-const { show } = useNotice()
+definePageMeta({
+  middleware: 'guest',
+})
+
+const { login } = useAuth()
 const email = ref('')
 const password = ref('')
+const pending = ref(false)
+const errorMessage = ref('')
 
-function submit() {
-  if (!email.value.trim() || !password.value) {
-    show('Заполните email и пароль.')
+async function submit() {
+  if (pending.value) {
     return
   }
 
-  show('Авторизация будет подключена на следующем этапе. Демо-аккаунты уже есть в базе.')
+  errorMessage.value = ''
+
+  if (!email.value.trim() || !password.value) {
+    errorMessage.value = 'Заполните email и пароль.'
+    return
+  }
+
+  pending.value = true
+
+  try {
+    await login({ email: email.value.trim(), password: password.value })
+    await navigateTo('/spaces')
+  } catch (error) {
+    errorMessage.value = getApiErrorMessage(error, 'Не удалось войти. Проверьте email и пароль.')
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 
@@ -26,7 +47,15 @@ function submit() {
     <form @submit.prevent="submit">
       <label class="form-field">
         <span class="form-label">Email</span>
-        <input v-model="email" class="form-input" type="email" name="email" autocomplete="email" placeholder="you@example.com" required />
+        <input
+          v-model="email"
+          class="form-input"
+          type="email"
+          name="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          required
+        />
       </label>
 
       <label class="form-field">
@@ -42,16 +71,12 @@ function submit() {
         />
       </label>
 
+      <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+
       <div class="form-actions">
-        <UiButton type="submit">Войти</UiButton>
+        <UiButton type="submit" :disabled="pending">{{ pending ? 'Входим…' : 'Войти' }}</UiButton>
         <NuxtLink to="/register" class="form-link">Нет аккаунта? Зарегистрироваться</NuxtLink>
       </div>
-
-      <p class="form-note">
-        <strong>Демо-доступ после подключения авторизации:</strong><br />
-        администратор — admin@sbr.local / admin12345<br />
-        пользователь — ivanov@sbr.local / user12345
-      </p>
     </form>
   </AuthPanel>
 </template>

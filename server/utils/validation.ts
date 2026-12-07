@@ -1,8 +1,33 @@
-import { createError, getQuery, type H3Event } from 'h3'
+import { createError, getQuery, readBody, type H3Event } from 'h3'
 import { z } from 'zod'
 import { RESOURCE_TYPES } from '../../shared/constants'
 
 export const uuidSchema = z.string().uuid('Ожидается UUID')
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email слишком длинный')
+  .pipe(z.email('Некорректный email'))
+
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Имя должно содержать не менее 2 символов')
+    .max(120, 'Имя слишком длинное'),
+  email: emailSchema,
+  password: z
+    .string()
+    .min(8, 'Пароль должен содержать не менее 8 символов')
+    .max(128, 'Пароль слишком длинный'),
+})
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Введите пароль').max(128, 'Пароль слишком длинный'),
+})
 
 export const isoDateSchema = z
   .string()
@@ -38,6 +63,17 @@ export function validationError(event: H3Event, details: unknown): never {
 
 export function parseQuery<T>(event: H3Event, schema: z.ZodType<T>): T {
   const result = schema.safeParse(getQuery(event))
+
+  if (!result.success) {
+    validationError(event, result.error.issues)
+  }
+
+  return result.data
+}
+
+export async function parseBody<T>(event: H3Event, schema: z.ZodType<T>): Promise<T> {
+  const body = await readBody(event)
+  const result = schema.safeParse(body)
 
   if (!result.success) {
     validationError(event, result.error.issues)

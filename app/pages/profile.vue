@@ -1,27 +1,59 @@
 <script setup lang="ts">
+import { USER_ROLE_LABELS } from '~~/shared/constants'
+
 useHead({
   title: 'Профиль — СБР',
 })
+
+definePageMeta({
+  middleware: 'auth',
+})
+
+const { user, logout } = useAuth()
+const { show } = useNotice()
+const pending = ref(false)
+
+const roleLabel = computed(() => (user.value ? USER_ROLE_LABELS[user.value.role] : ''))
+
+async function handleLogout() {
+  if (pending.value) {
+    return
+  }
+
+  pending.value = true
+
+  try {
+    await logout()
+    await navigateTo('/login')
+  } catch {
+    show('Не удалось выйти. Попробуйте ещё раз.')
+  } finally {
+    pending.value = false
+  }
+}
 </script>
 
 <template>
   <AppContent>
     <section class="profile-card surface">
       <div class="profile-card__avatar">
-        <img src="/images/avatar-placeholder.png" alt="" width="96" height="96" />
+        <img :src="user?.avatarUrl || '/images/avatar-placeholder.png'" alt="" width="96" height="96" />
       </div>
 
       <div class="profile-card__content">
         <p class="eyebrow">Профиль</p>
-        <h1 class="profile-card__title">Гостевой режим</h1>
-        <p class="profile-card__text">
-          Войдите, чтобы видеть свои бронирования, приглашения и уведомления, а также подписаться на календарь.
-        </p>
+        <h1 class="profile-card__title">{{ user?.name }}</h1>
+        <p class="profile-card__meta">{{ user?.email }}</p>
+        <UiTag class="profile-card__role" :variant="user?.role === 'admin' ? 'primary' : 'sage'">
+          {{ roleLabel }}
+        </UiTag>
       </div>
 
       <div class="profile-card__actions">
-        <UiButton to="/login">Войти</UiButton>
-        <UiButton to="/register" variant="secondary">Регистрация</UiButton>
+        <UiButton to="/spaces" variant="secondary">К бронированию</UiButton>
+        <UiButton variant="outline" :disabled="pending" @click="handleLogout">
+          {{ pending ? 'Выходим…' : 'Выйти' }}
+        </UiButton>
       </div>
     </section>
 
@@ -32,7 +64,8 @@ useHead({
           <UiTag variant="outline">Предстоящие</UiTag>
         </div>
         <p class="profile-panel__text">
-          После входа здесь появятся ваши бронирования с возможностью отменить запись и добавить событие в календарь.
+          Здесь появятся ваши бронирования с возможностью отменить запись и добавить событие в календарь, когда модуль
+          бронирования будет подключён.
         </p>
         <div class="profile-panel__empty" aria-hidden="true">
           <svg viewBox="0 0 64 64" fill="none">
@@ -50,7 +83,7 @@ useHead({
           <UiTag>ICS</UiTag>
         </div>
         <p class="profile-panel__text">
-          Персональная ссылка на ICS-фид появится в профиле после подключения авторизации. Её можно будет добавить в
+          Персональная ссылка на ICS-фид появится после подключения синхронизации календаря. Её можно будет добавить в
           Google Calendar, Apple Calendar или Outlook.
         </p>
         <ul class="profile-steps">
@@ -98,11 +131,14 @@ useHead({
   letter-spacing: -0.02em;
 }
 
-.profile-card__text {
-  max-width: 620px;
-  margin-top: 8px;
+.profile-card__meta {
+  margin-top: 4px;
   color: var(--color-muted);
   font-size: 0.9rem;
+}
+
+.profile-card__role {
+  margin-top: 10px;
 }
 
 .profile-card__actions {

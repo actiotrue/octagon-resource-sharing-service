@@ -55,10 +55,7 @@ function handleAdd() {
     <div class="people-toolbar">
       <label class="people-search">
         <span class="visually-hidden">Поиск специалистов</span>
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.5" />
-          <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <Icon name="material-symbols:search"/>
         <input v-model="search" type="search" placeholder="Поиск" autocomplete="off" />
       </label>
 
@@ -223,7 +220,7 @@ function handleAdd() {
 
 .people-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
   gap: 20px;
 }
 
@@ -297,12 +294,6 @@ function handleAdd() {
 
   to {
     background-position: -200% 0;
-  }
-}
-
-@media (max-width: 1100px) {
-  .people-grid {
-    grid-template-columns: 1fr;
   }
 }
 
