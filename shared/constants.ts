@@ -51,10 +51,6 @@ export const SLOT_HOURS = Array.from(
 )
 export const SLOT_COUNT = SLOT_HOURS.length
 
-/**
- * Иркутск находится в азиатской части России, поэтому корректная
- * IANA-зона — Asia/Irkutsk (Europe/Irkutsk не существует).
- */
 export const APP_TIMEZONE = 'Asia/Irkutsk'
 
 export const NAV_ITEMS = [

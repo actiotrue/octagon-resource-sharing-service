@@ -56,43 +56,6 @@ async function handleLogout() {
         </UiButton>
       </div>
     </section>
-
-    <div class="profile-grid">
-      <section class="profile-panel surface">
-        <div class="profile-panel__header">
-          <h2 class="profile-panel__title">Мои бронирования</h2>
-          <UiTag variant="outline">Предстоящие</UiTag>
-        </div>
-        <p class="profile-panel__text">
-          Здесь появятся ваши бронирования с возможностью отменить запись и добавить событие в календарь, когда модуль
-          бронирования будет подключён.
-        </p>
-        <div class="profile-panel__empty" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none">
-            <rect x="10" y="14" width="44" height="40" rx="6" stroke="currentColor" stroke-width="2" />
-            <path d="M10 25h44M22 9v10M42 9v10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <path d="M22 36h8M22 44h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-          <span>Пока ничего не забронировано</span>
-        </div>
-      </section>
-
-      <section class="profile-panel surface">
-        <div class="profile-panel__header">
-          <h2 class="profile-panel__title">Синхронизация с календарём</h2>
-          <UiTag>ICS</UiTag>
-        </div>
-        <p class="profile-panel__text">
-          Персональная ссылка на ICS-фид появится после подключения синхронизации календаря. Её можно будет добавить в
-          Google Calendar, Apple Calendar или Outlook.
-        </p>
-        <ul class="profile-steps">
-          <li>Скачайте файл бронирования или скопируйте ссылку на фид.</li>
-          <li>Добавьте ссылку в календарь как подписку.</li>
-          <li>Новые и отменённые бронирования будут обновляться автоматически.</li>
-        </ul>
-      </section>
-    </div>
   </AppContent>
 </template>
 
