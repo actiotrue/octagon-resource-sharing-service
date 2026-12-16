@@ -73,6 +73,8 @@ function isActive(path: string): boolean {
 
 <style scoped>
 .app-nav {
+  position: relative;
+  z-index: 60;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(20, 30, 28, 0.78);
   color: var(--color-white);

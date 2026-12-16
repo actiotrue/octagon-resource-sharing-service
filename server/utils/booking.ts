@@ -1,6 +1,13 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, or } from 'drizzle-orm'
 import { createError } from 'h3'
 import { APP_TIMEZONE } from '../../shared/constants'
+import type {
+  AuthUserDto,
+  BookingCancelledDto,
+  MyBookingDto,
+  MyBookingRole,
+  MyBookingsResponse,
+} from '../../shared/types'
 import { db } from '../db'
 import {
   bookingSlots,
@@ -11,6 +18,7 @@ import {
   resources,
   users,
 } from '../db/schema'
+import { buildBookingCalendarLinks } from './ics'
 import { formatHour, getHoursInRange, isValidSlotRange } from './slots'
 import { isoDateSchema, uuidSchema } from './validation'
 
@@ -325,4 +333,218 @@ function isSlotConflict(error: unknown): boolean {
     pgError?.code === '23505' &&
     (pgError.constraint === 'booking_slots_resource_date_hour_uq' || !pgError.constraint)
   )
+}
+
+function isPastBooking(
+  date: string,
+  endHour: number,
+  now = getDatePartsInTimezone(),
+): boolean {
+  return date < now.date || (date === now.date && endHour <= now.hour)
+}
+
+export async function listUserBookings(user: AuthUserDto): Promise<MyBookingsResponse> {
+  const memberships = await db
+    .select({
+      eventId: eventParticipants.eventId,
+      role: eventParticipants.role,
+    })
+    .from(eventParticipants)
+    .where(
+      and(
+        eq(eventParticipants.userId, user.id),
+        ne(eventParticipants.status, 'declined'),
+      ),
+    )
+
+  const membershipByEvent = new Map(
+    memberships.map((membership) => [membership.eventId, membership.role]),
+  )
+  const participantEventIds = memberships.map((membership) => membership.eventId)
+  const accessConditions = [
+    eq(bookings.createdBy, user.id),
+    eq(events.organizerId, user.id),
+  ]
+
+  if (participantEventIds.length > 0) {
+    accessConditions.push(inArray(bookings.eventId, participantEventIds))
+  }
+
+  const rows = await db
+    .select({
+      id: bookings.id,
+      eventId: bookings.eventId,
+      eventTitle: events.title,
+      organizerId: events.organizerId,
+      organizerName: users.name,
+      resourceId: bookings.resourceId,
+      resourceName: resources.name,
+      resourceType: resources.type,
+      resourceLocation: resources.location,
+      date: bookings.date,
+      startHour: bookings.startHour,
+      endHour: bookings.endHour,
+      status: bookings.status,
+      comment: bookings.comment,
+      createdBy: bookings.createdBy,
+      createdAt: bookings.createdAt,
+    })
+    .from(bookings)
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .innerJoin(resources, eq(resources.id, bookings.resourceId))
+    .innerJoin(users, eq(users.id, events.organizerId))
+    .where(and(eq(bookings.status, 'confirmed'), or(...accessConditions)!))
+
+  const now = getDatePartsInTimezone()
+  const upcoming: MyBookingDto[] = []
+  const past: MyBookingDto[] = []
+
+  for (const row of rows) {
+    let role: MyBookingRole = 'participant'
+
+    if (row.createdBy === user.id || row.organizerId === user.id) {
+      role = 'organizer'
+    } else if (membershipByEvent.get(row.eventId) === 'responsible') {
+      role = 'responsible'
+    }
+
+    const pastBooking = isPastBooking(row.date, row.endHour, now)
+    const calendar = buildBookingCalendarLinks({
+      bookingId: row.id,
+      title: row.eventTitle,
+      resourceName: row.resourceName,
+      location: row.resourceLocation,
+      comment: row.comment,
+      date: row.date,
+      startHour: row.startHour,
+      endHour: row.endHour,
+    })
+    const dto: MyBookingDto = {
+      id: row.id,
+      eventId: row.eventId,
+      eventTitle: row.eventTitle,
+      organizerName: row.organizerName,
+      resourceId: row.resourceId,
+      resourceName: row.resourceName,
+      resourceType: row.resourceType,
+      resourceLocation: row.resourceLocation,
+      date: row.date,
+      startHour: row.startHour,
+      endHour: row.endHour,
+      status: row.status,
+      comment: row.comment,
+      role,
+      canCancel: !pastBooking && (role === 'organizer' || user.role === 'admin'),
+      createdAt: row.createdAt.toISOString(),
+      ...calendar,
+    }
+
+    if (pastBooking) {
+      past.push(dto)
+    } else {
+      upcoming.push(dto)
+    }
+  }
+
+  upcoming.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour,
+  )
+  past.sort(
+    (a, b) => b.date.localeCompare(a.date) || b.startHour - a.startHour,
+  )
+
+  return { upcoming, past }
+}
+
+/**
+ * Отменяет подтверждённое бронирование: освобождает слоты и уведомляет
+ * участников мероприятия. Отменить может организатор или администратор.
+ */
+export async function cancelBooking(
+  bookingId: string,
+  actor: Pick<AuthUserDto, 'id' | 'role'>,
+): Promise<BookingCancelledDto> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: bookings.id,
+        status: bookings.status,
+        eventId: bookings.eventId,
+        createdBy: bookings.createdBy,
+        date: bookings.date,
+        startHour: bookings.startHour,
+        endHour: bookings.endHour,
+        eventTitle: events.title,
+        organizerId: events.organizerId,
+        resourceName: resources.name,
+      })
+      .from(bookings)
+      .innerJoin(events, eq(events.id, bookings.eventId))
+      .innerJoin(resources, eq(resources.id, bookings.resourceId))
+      .where(eq(bookings.id, bookingId))
+      .limit(1)
+
+    if (!row) {
+      bookingError(404, 'BOOKING_NOT_FOUND', 'Бронирование не найдено')
+    }
+
+    const canCancel =
+      actor.role === 'admin' || actor.id === row.createdBy || actor.id === row.organizerId
+
+    if (!canCancel) {
+      bookingError(403, 'FORBIDDEN', 'Нет прав на отмену этого бронирования')
+    }
+
+    if (row.status !== 'confirmed') {
+      bookingError(409, 'BOOKING_ALREADY_CANCELLED', 'Бронирование уже отменено')
+    }
+
+    if (isPastBooking(row.date, row.endHour)) {
+      bookingError(400, 'BOOKING_IN_PAST', 'Нельзя отменить прошедшее бронирование')
+    }
+
+    const [updated] = await tx
+      .update(bookings)
+      .set({ status: 'cancelled' })
+      .where(and(eq(bookings.id, row.id), eq(bookings.status, 'confirmed')))
+      .returning({ id: bookings.id })
+
+    if (!updated) {
+      bookingError(409, 'BOOKING_ALREADY_CANCELLED', 'Бронирование уже отменено')
+    }
+
+    await tx.delete(bookingSlots).where(eq(bookingSlots.bookingId, row.id))
+
+    const participants = await tx
+      .select({ userId: eventParticipants.userId })
+      .from(eventParticipants)
+      .where(
+        and(
+          eq(eventParticipants.eventId, row.eventId),
+          ne(eventParticipants.status, 'declined'),
+        ),
+      )
+
+    const recipientIds = new Set<string>(participants.map((item) => item.userId))
+    recipientIds.add(row.organizerId)
+    recipientIds.add(row.createdBy)
+    recipientIds.delete(actor.id)
+
+    if (recipientIds.size > 0) {
+      const timeLabel = `${formatHour(row.startHour)}:00–${formatHour(row.endHour)}:00`
+
+      await tx.insert(notifications).values(
+        [...recipientIds].map((userId) => ({
+          userId,
+          eventId: row.eventId,
+          bookingId: row.id,
+          type: 'booking_cancelled' as const,
+          title: `Бронирование отменено: ${row.eventTitle}`,
+          body: `Бронирование ресурса «${row.resourceName}» на ${row.date}, ${timeLabel} отменено.`,
+        })),
+      )
+    }
+
+    return { bookingId: row.id, status: 'cancelled' }
+  })
 }

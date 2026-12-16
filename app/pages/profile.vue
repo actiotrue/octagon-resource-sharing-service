@@ -56,6 +56,8 @@ async function handleLogout() {
         </UiButton>
       </div>
     </section>
+
+    <MyBookingsPanel />
   </AppContent>
 </template>
 

@@ -114,6 +114,39 @@ export interface InvitationDto {
   bookings: InvitationBookingDto[]
 }
 
+export interface BookingCancelledDto {
+  bookingId: string
+  status: 'cancelled'
+}
+
+export type MyBookingRole = 'organizer' | 'responsible' | 'participant'
+
+export interface MyBookingDto {
+  id: string
+  eventId: string
+  eventTitle: string
+  organizerName: string
+  resourceId: string
+  resourceName: string
+  resourceType: ResourceType
+  resourceLocation: string | null
+  date: string
+  startHour: number
+  endHour: number
+  status: BookingStatus
+  comment: string | null
+  role: MyBookingRole
+  canCancel: boolean
+  calendarUrl: string
+  googleCalendarUrl: string
+  createdAt: string
+}
+
+export interface MyBookingsResponse {
+  upcoming: MyBookingDto[]
+  past: MyBookingDto[]
+}
+
 export interface NotificationsResponse {
   items: NotificationDto[]
   unreadCount: number
