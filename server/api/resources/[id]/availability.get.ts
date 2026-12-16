@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { createError, getRouterParam } from 'h3'
 import { db } from '../../../db'
 import { resources } from '../../../db/schema'
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event): Promise<AvailabilityDto> => {
   const [resource] = await db
     .select({ id: resources.id })
     .from(resources)
-    .where(eq(resources.id, resourceId))
+    .where(and(eq(resources.id, resourceId), eq(resources.isActive, true)))
     .limit(1)
 
   if (!resource) {

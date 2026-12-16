@@ -26,7 +26,7 @@ function isActive(path: string): boolean {
 <template>
   <nav class="app-nav" aria-label="Основная навигация">
     <div class="app-nav__inner site-container">
-    <div class="app-anv__logo-container">
+    <div class="app-nav__logo-container">
       <AppLogo class="app-nav__brand-logo" />
       <span class="app-nav__brand-text">СБР</span>
     </div>
@@ -43,6 +43,8 @@ function isActive(path: string): boolean {
           </NuxtLink>
         </li>
       </ul>
+
+      <NotificationBell v-if="user" />
 
       <NuxtLink
         v-if="user"
@@ -138,10 +140,10 @@ function isActive(path: string): boolean {
   color: var(--color-white);
 }
 
-.app-anv__logo-container{
+.app-nav__logo-container {
   display: flex;
   align-items: center;
-  gap:16px;
+  gap: 16px;
 }
 
 .app-nav__profile {

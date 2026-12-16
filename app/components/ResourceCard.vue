@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ResourceDto, AvailabilityDto } from '~~/shared/types'
+import type { AvailabilityDto, BookingCreatedDto, ResourceDto } from '~~/shared/types'
 
 const props = defineProps<{
   resource: ResourceDto
@@ -8,9 +8,20 @@ const props = defineProps<{
 
 const activeTab = ref<'photo' | 'info'>('photo')
 const selectedHours = ref<number[]>([])
+const bookingOpen = ref(false)
+const successOpen = ref(false)
+const lastBooking = ref<BookingCreatedDto | null>(null)
+const conflictOpen = ref(false)
+const conflictMessage = ref('')
+const conflictHours = ref<number[]>([])
 const { show } = useNotice()
+const { user } = useAuth()
 
-const { data: availability, status } = await useAsyncData(
+const {
+  data: availability,
+  status,
+  refresh: refreshAvailability,
+} = await useAsyncData(
   `resource-availability-${props.resource.id}`,
   () =>
     $fetch<AvailabilityDto>(`/api/resources/${props.resource.id}/availability`, {
@@ -29,6 +40,7 @@ watch(
 const slots = computed(() => availability.value?.slots ?? [])
 const availableCount = computed(() => slots.value.filter((slot) => slot.available).length)
 const isLoading = computed(() => status.value === 'pending' || status.value === 'idle')
+const isError = computed(() => status.value === 'error')
 
 const selectedLabel = computed(() => {
   const hours = [...selectedHours.value].sort((a, b) => a - b)
@@ -37,25 +49,10 @@ const selectedLabel = computed(() => {
     return ''
   }
 
-  const groups: number[][] = []
+  const from = String(hours[0]).padStart(2, '0')
+  const to = String(hours.at(-1)! + 1).padStart(2, '0')
 
-  for (const hour of hours) {
-    const current = groups.at(-1)
-
-    if (current && hour === current[1]! + 1) {
-      current[1] = hour
-    } else {
-      groups.push([hour, hour])
-    }
-  }
-
-  return groups
-    .map(([start, end]) => {
-      const from = String(start).padStart(2, '0')
-      const to = String(end! + 1).padStart(2, '0')
-      return `${from}.00 - ${to}.00`
-    })
-    .join(', ')
+  return `${from}.00 - ${to}.00`
 })
 
 function handleBooking() {
@@ -64,7 +61,28 @@ function handleBooking() {
     return
   }
 
-  show(`Форма бронирования появится на следующем этапе. Выбрано: ${selectedLabel.value}.`)
+  if (!user.value) {
+    show('Войдите, чтобы забронировать ресурс.')
+    void navigateTo('/login')
+    return
+  }
+
+  bookingOpen.value = true
+}
+
+function handleBookingCreated(payload: BookingCreatedDto) {
+  lastBooking.value = payload
+  successOpen.value = true
+  selectedHours.value = []
+  void refreshAvailability()
+}
+
+function handleBookingConflict(payload: { message: string; conflictingHours: number[] }) {
+  conflictMessage.value = payload.message
+  conflictHours.value = payload.conflictingHours
+  conflictOpen.value = true
+  selectedHours.value = []
+  void refreshAvailability()
 }
 
 function openDetails() {
@@ -120,9 +138,23 @@ function openDetails() {
 
     <div class="resource-card__body">
       <div class="resource-card__summary">
-        <span v-if="isLoading">Проверяем доступность…</span>
-        <span v-else>{{ availableCount }} из 12 слотов свободно</span>
+        <span v-if="isError">Не удалось загрузить доступность</span>
+        <span v-else-if="isLoading">Проверяем доступность…</span>
+        <span v-else>{{ availableCount }} из {{ slots.length }} слотов свободно</span>
+
         <span v-if="selectedLabel" class="resource-card__selection">Выбрано: {{ selectedLabel }}</span>
+        <span v-else-if="!isLoading && !isError" class="resource-card__hint">
+          Непрерывный интервал
+        </span>
+
+        <button
+          v-if="isError"
+          type="button"
+          class="resource-card__retry"
+          @click="refreshAvailability()"
+        >
+          Повторить
+        </button>
       </div>
 
       <div class="resource-card__booking">
@@ -134,6 +166,23 @@ function openDetails() {
         </div>
       </div>
     </div>
+
+    <BookingModal
+      v-model:open="bookingOpen"
+      :resource="resource"
+      :date="date"
+      :hours="selectedHours"
+      @created="handleBookingCreated"
+      @conflict="handleBookingConflict"
+    />
+
+    <BookingSuccessDialog v-model:open="successOpen" :result="lastBooking" />
+
+    <ErrorDialog
+      v-model:open="conflictOpen"
+      :message="conflictMessage"
+      :conflicting-hours="conflictHours"
+    />
   </article>
 </template>
 
@@ -264,6 +313,23 @@ function openDetails() {
 .resource-card__selection {
   color: var(--color-primary);
   font-weight: 600;
+}
+
+.resource-card__hint {
+  color: var(--color-subtle);
+}
+
+.resource-card__retry {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.resource-card__retry:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .resource-card__booking {

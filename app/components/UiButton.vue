@@ -8,6 +8,7 @@ withDefaults(
     pill?: boolean
     block?: boolean
     type?: 'button' | 'submit' | 'reset'
+    target?: '_blank'
     disabled?: boolean
   }>(),
   {
@@ -16,6 +17,7 @@ withDefaults(
     pill: false,
     block: false,
     type: 'button',
+    target: undefined,
     disabled: false,
   },
 )
@@ -33,6 +35,8 @@ withDefaults(
   <a
     v-else-if="href"
     :href="href"
+    :target="target"
+    :rel="target === '_blank' ? 'noopener noreferrer' : undefined"
     class="ui-button"
     :class="[`ui-button--${variant}`, `ui-button--${size}`, { 'ui-button--pill': pill, 'ui-button--block': block }]"
   >

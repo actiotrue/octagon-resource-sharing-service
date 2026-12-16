@@ -85,8 +85,43 @@ export interface AuthUserDto extends UserSummary {
   role: UserRole
 }
 
+export interface BookingCreatedDto {
+  booking: BookingDto
+  event: Pick<EventDto, 'id' | 'title'>
+  resource: Pick<ResourceDto, 'id' | 'name' | 'type'>
+  hours: number[]
+  calendarUrl: string
+  googleCalendarUrl: string
+}
+
+export interface InvitationBookingDto {
+  id: string
+  resourceId: string
+  resourceName: string
+  resourceType: ResourceType
+  date: string
+  startHour: number
+  endHour: number
+}
+
+export interface InvitationDto {
+  eventId: string
+  title: string
+  organizerName: string
+  role: ParticipantRole
+  status: ParticipantStatus
+  createdAt: string
+  bookings: InvitationBookingDto[]
+}
+
+export interface NotificationsResponse {
+  items: NotificationDto[]
+  unreadCount: number
+}
+
 export interface ApiErrorPayload {
   code?: string
   message?: string
   details?: unknown
+  conflictingHours?: number[]
 }

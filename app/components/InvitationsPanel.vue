@@ -1,43 +1,70 @@
 <script setup lang="ts">
-import type { ParticipantStatus } from '~~/shared/constants'
+import { RESOURCE_TYPE_SINGULAR_LABELS } from '~~/shared/constants'
+import type { InvitationDto } from '~~/shared/types'
+import { getApiErrorMessage } from '~/utils/apiError'
+import { formatFullDate } from '~/utils/date'
 
-interface InvitationPreview {
-  id: string
-  title: string
-  time: string
-  organizer: string
-  resourceType: string
-  status: ParticipantStatus
-}
-
-const invitations: InvitationPreview[] = [
-  {
-    id: 'demo-invitation-1',
-    title: 'Съёмки в Первомайском',
-    time: '10.00 - 12.00',
-    organizer: 'Иванов И. В.',
-    resourceType: 'Фотограф',
-    status: 'pending',
-  },
-  {
-    id: 'demo-invitation-2',
-    title: 'Планёрка команды',
-    time: '13.00 - 14.00',
-    organizer: 'Администратор',
-    resourceType: 'Пространство',
-    status: 'pending',
-  },
-]
-
+const { user } = useAuth()
+const { items, loading, fetchInvitations, respond, reset } = useInvitations()
 const { show } = useNotice()
 
-function handleInvitation(action: 'details' | 'decline') {
-  const message =
-    action === 'details'
-      ? 'Подробности приглашения появятся после подключения авторизации.'
-      : 'Принять или отклонить приглашение можно будет в следующем этапе.'
+const respondingId = ref<string | null>(null)
 
-  show(message)
+watch(
+  () => user.value?.id,
+  (id) => {
+    reset()
+
+    if (id) {
+      void fetchInvitations()
+    }
+  },
+  { immediate: true },
+)
+
+function formatTime(startHour: number, endHour: number): string {
+  const from = String(startHour).padStart(2, '0')
+  const to = String(endHour).padStart(2, '0')
+
+  return `${from}:00–${to}:00`
+}
+
+function invitationMeta(invitation: InvitationDto): string {
+  const firstBooking = invitation.bookings[0]
+
+  if (!firstBooking) {
+    return 'Время уточняется'
+  }
+
+  const date = formatFullDate(firstBooking.date)
+  const time = formatTime(firstBooking.startHour, firstBooking.endHour)
+
+  if (invitation.bookings.length > 1) {
+    return `${date}, ${time} и ещё ${invitation.bookings.length - 1}`
+  }
+
+  return `${date}, ${time}`
+}
+
+async function handleRespond(invitation: InvitationDto, action: 'accept' | 'decline') {
+  if (respondingId.value) {
+    return
+  }
+
+  respondingId.value = invitation.eventId
+
+  try {
+    await respond(invitation.eventId, action)
+    show(
+      action === 'accept'
+        ? `Вы приняли приглашение «${invitation.title}».`
+        : `Приглашение «${invitation.title}» отклонено.`,
+    )
+  } catch (error) {
+    show(getApiErrorMessage(error, 'Не удалось обработать приглашение. Попробуйте ещё раз.'))
+  } finally {
+    respondingId.value = null
+  }
 }
 </script>
 
@@ -45,19 +72,48 @@ function handleInvitation(action: 'details' | 'decline') {
   <section class="invitations" aria-labelledby="invitations-title">
     <h2 id="invitations-title" class="invitations__title">Активные приглашения</h2>
 
-    <ul class="invitations__list">
-      <li v-for="invitation in invitations" :key="invitation.id" class="invitation">
+    <div v-if="!user" class="invitations__guest">
+      <p>Войдите, чтобы видеть приглашения на мероприятия.</p>
+      <UiButton to="/login" size="sm" variant="secondary">Войти</UiButton>
+    </div>
+
+    <p v-else-if="loading && items.length === 0" class="invitations__state">
+      Загружаем приглашения…
+    </p>
+
+    <p v-else-if="items.length === 0" class="invitations__state">
+      Активных приглашений пока нет.
+    </p>
+
+    <ul v-else class="invitations__list">
+      <li v-for="invitation in items" :key="invitation.eventId" class="invitation">
         <h3 class="invitation__title">{{ invitation.title }}</h3>
 
         <div class="invitation__tags">
-          <UiTag>{{ invitation.time }}</UiTag>
-          <UiTag>{{ invitation.organizer }}</UiTag>
-          <UiTag>{{ invitation.resourceType }}</UiTag>
+          <UiTag>{{ invitationMeta(invitation) }}</UiTag>
+          <UiTag>{{ invitation.organizerName }}</UiTag>
+          <template v-for="booking in invitation.bookings" :key="booking.id">
+            <UiTag>{{ booking.resourceName }}</UiTag>
+            <UiTag>{{ RESOURCE_TYPE_SINGULAR_LABELS[booking.resourceType] }}</UiTag>
+          </template>
         </div>
 
         <div class="invitation__actions">
-          <UiButton size="sm" @click="handleInvitation('details')">Подробнее</UiButton>
-          <UiButton size="sm" variant="secondary" @click="handleInvitation('decline')">Отклонить</UiButton>
+          <UiButton
+            size="sm"
+            :disabled="respondingId === invitation.eventId"
+            @click="handleRespond(invitation, 'accept')"
+          >
+            Принять
+          </UiButton>
+          <UiButton
+            size="sm"
+            variant="secondary"
+            :disabled="respondingId === invitation.eventId"
+            @click="handleRespond(invitation, 'decline')"
+          >
+            Отклонить
+          </UiButton>
         </div>
       </li>
     </ul>
@@ -73,6 +129,22 @@ function handleInvitation(action: 'details' | 'decline') {
   margin-bottom: 14px;
   font-size: 1.12rem;
   font-weight: 600;
+}
+
+.invitations__guest,
+.invitations__state {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.invitations__guest {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
 }
 
 .invitations__list {
