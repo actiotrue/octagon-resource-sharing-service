@@ -26,14 +26,14 @@ const timeRangeLabel = computed(() => {
 <template>
   <AppDialog
     :open="open"
-    title="Бронирование создано"
+    title="Ресурс забронирован"
     eyebrow="Готово"
     @update:open="emit('update:open', $event)"
   >
     <div v-if="result" class="booking-success">
       <p class="booking-success__lead">
-        Мероприятие «{{ result.event.title }}» забронировано. Участники и ответственные получили
-        приглашения в личном кабинете.
+        Ресурс «{{ result.resource.name }}» добавлен к мероприятию
+        «{{ result.event.title }}». Остальные участники получили уведомление.
       </p>
 
       <div class="booking-success__summary">

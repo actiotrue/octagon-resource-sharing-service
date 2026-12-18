@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { BookingCreatedDto, ResourceDto, UserSummary } from '~~/shared/types'
+import type {
+  BookingCreatedDto,
+  MyEventDto,
+  MyEventsResponse,
+  ResourceDto,
+} from '~~/shared/types'
 import { getApiErrorPayload, getApiErrorMessage, getApiErrorStatus } from '~/utils/apiError'
 import { formatFullDate } from '~/utils/date'
 
@@ -16,23 +21,15 @@ const emit = defineEmits<{
   conflict: [payload: { message: string; conflictingHours: number[] }]
 }>()
 
-const title = ref('')
+const events = ref<MyEventDto[]>([])
+const eventsLoading = ref(false)
+const eventsError = ref('')
+const selectedEventId = ref('')
 const comment = ref('')
 const errorMessage = ref('')
 const submitting = ref(false)
 
-const users = ref<UserSummary[]>([])
-const usersLoading = ref(false)
-const userSearch = ref('')
-const selectedUsers = ref<UserSummary[]>([])
-const resourceDetail = ref<ResourceDto | null>(null)
-const detailLoading = ref(false)
-
-let userRequestId = 0
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-const selectedUserIds = computed(() => new Set(selectedUsers.value.map((user) => user.id)))
-const responsibles = computed(() => resourceDetail.value?.responsibles ?? [])
+let eventsRequestId = 0
 
 const timeRangeLabel = computed(() => {
   if (props.hours.length === 0) {
@@ -47,96 +44,61 @@ const timeRangeLabel = computed(() => {
   return `${from}:00–${to}:00`
 })
 
-async function loadUsers(query = ''): Promise<void> {
-  const requestId = ++userRequestId
-  usersLoading.value = true
+const selectedEvent = computed(
+  () => events.value.find((item) => item.id === selectedEventId.value) ?? null,
+)
+
+async function loadEvents(): Promise<void> {
+  const requestId = ++eventsRequestId
+  eventsLoading.value = true
+  eventsError.value = ''
 
   try {
-    const result = await $fetch<UserSummary[]>('/api/users', {
-      query: query.trim() ? { q: query.trim() } : undefined,
+    const response = await $fetch<MyEventsResponse>('/api/events', {
+      query: { manageable: '1' },
     })
 
-    if (requestId === userRequestId) {
-      users.value = result
+    if (requestId !== eventsRequestId) {
+      return
     }
-  } catch {
-    if (requestId === userRequestId) {
-      users.value = []
+
+    events.value = response.active
+
+    if (events.value.length === 1) {
+      selectedEventId.value = events.value[0]!.id
+    } else if (!events.value.some((item) => item.id === selectedEventId.value)) {
+      selectedEventId.value = ''
+    }
+  } catch (error) {
+    if (requestId === eventsRequestId) {
+      events.value = []
+      eventsError.value = getApiErrorMessage(
+        error,
+        'Не удалось загрузить мероприятия. Попробуйте ещё раз.',
+      )
     }
   } finally {
-    if (requestId === userRequestId) {
-      usersLoading.value = false
+    if (requestId === eventsRequestId) {
+      eventsLoading.value = false
     }
   }
-}
-
-async function loadResourceDetail(): Promise<void> {
-  detailLoading.value = true
-
-  try {
-    resourceDetail.value = await $fetch<ResourceDto>(`/api/resources/${props.resource.id}`)
-  } catch {
-    resourceDetail.value = null
-  } finally {
-    detailLoading.value = false
-  }
-}
-
-function resetForm() {
-  title.value = ''
-  comment.value = ''
-  errorMessage.value = ''
-  submitting.value = false
-  selectedUsers.value = []
-  userSearch.value = ''
-  users.value = []
 }
 
 watch(
   () => props.open,
   (open) => {
     if (!open) {
-      if (searchTimer) {
-        clearTimeout(searchTimer)
-      }
       return
     }
 
-    resetForm()
-    void loadUsers()
-    void loadResourceDetail()
+    selectedEventId.value = ''
+    comment.value = ''
+    errorMessage.value = ''
+    submitting.value = false
+    events.value = []
+    void loadEvents()
   },
 )
-
-watch(userSearch, (value) => {
-  if (!props.open) {
-    return
-  }
-
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-  }
-
-  searchTimer = setTimeout(() => {
-    void loadUsers(value)
-  }, 250)
-})
-
-onBeforeUnmount(() => {
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-  }
-})
-
-function toggleUser(user: UserSummary) {
-  const index = selectedUsers.value.findIndex((item) => item.id === user.id)
-
-  if (index === -1) {
-    selectedUsers.value = [...selectedUsers.value, user]
-  } else {
-    selectedUsers.value = selectedUsers.value.filter((item) => item.id !== user.id)
-  }
-}
 
 function close() {
   if (submitting.value) {
@@ -153,8 +115,8 @@ async function submit() {
 
   errorMessage.value = ''
 
-  if (!title.value.trim()) {
-    errorMessage.value = 'Укажите название мероприятия.'
+  if (!selectedEventId.value) {
+    errorMessage.value = 'Выберите мероприятие, к которому добавить ресурс.'
     return
   }
 
@@ -168,19 +130,19 @@ async function submit() {
   submitting.value = true
 
   try {
-    const created = await $fetch<BookingCreatedDto>('/api/bookings', {
-      method: 'POST',
-      body: {
-        resourceId: props.resource.id,
-        date: props.date,
-        startHour,
-        endHour,
-        title: title.value.trim(),
-        comment: comment.value.trim() || null,
-        participantIds: selectedUsers.value.map((user) => user.id),
-        responsibleIds: responsibles.value.map((user) => user.id),
+    const created = await $fetch<BookingCreatedDto>(
+      `/api/events/${selectedEventId.value}/bookings`,
+      {
+        method: 'POST',
+        body: {
+          resourceId: props.resource.id,
+          date: props.date,
+          startHour,
+          endHour,
+          comment: comment.value.trim() || null,
+        },
       },
-    })
+    )
 
     emit('update:open', false)
     emit('created', created)
@@ -199,7 +161,7 @@ async function submit() {
 
     errorMessage.value = getApiErrorMessage(
       error,
-      'Не удалось создать бронирование. Попробуйте ещё раз.',
+      'Не удалось добавить ресурс к мероприятию. Попробуйте ещё раз.',
     )
   } finally {
     submitting.value = false
@@ -210,8 +172,8 @@ async function submit() {
 <template>
   <AppDialog
     :open="open"
-    title="Новое мероприятие"
-    eyebrow="Бронирование"
+    title="Бронирование"
+    eyebrow="Ресурс"
     size="lg"
     @update:open="emit('update:open', $event)"
   >
@@ -231,18 +193,49 @@ async function submit() {
         </div>
       </div>
 
-      <label class="form-field">
-        <span class="form-label">Название мероприятия</span>
-        <input
-          v-model="title"
-          class="form-input"
-          type="text"
-          name="title"
-          maxlength="200"
-          placeholder="Например, съёмка для корпоративного календаря"
-          required
-        />
-      </label>
+      <div class="booking-form__events">
+        <label class="form-field">
+          <span class="form-label">Мероприятие</span>
+          <select
+            v-model="selectedEventId"
+            class="form-input booking-form__select"
+            name="eventId"
+            :disabled="eventsLoading || events.length === 0"
+            required
+          >
+            <option value="" disabled>
+              {{ eventsLoading ? 'Загружаем мероприятия…' : 'Выберите мероприятие' }}
+            </option>
+            <option v-for="item in events" :key="item.id" :value="item.id">
+              {{ item.title }}
+            </option>
+          </select>
+        </label>
+
+        <p v-if="eventsLoading" class="booking-form__hint">Загружаем ваши мероприятия…</p>
+
+        <div v-else-if="eventsError" class="booking-form__notice">
+          <span>{{ eventsError }}</span>
+          <button type="button" class="booking-form__retry" @click="loadEvents()">
+            Повторить
+          </button>
+        </div>
+
+        <div v-else-if="events.length === 0" class="booking-form__notice">
+          <span>
+            Нет активных мероприятий, где вы можете управлять ресурсами. Создайте мероприятие
+            в профиле.
+          </span>
+          <UiButton to="/profile" size="sm" variant="secondary" @click="close">
+            Перейти в профиль
+          </UiButton>
+        </div>
+
+        <p v-else-if="selectedEvent" class="booking-form__hint">
+          Организатор: {{ selectedEvent.organizerName }}
+          <template v-if="selectedEvent.comment"> · {{ selectedEvent.comment }}</template>
+        </p>
+      </div>
 
       <label class="form-field">
         <span class="form-label">Комментарий</span>
@@ -252,68 +245,14 @@ async function submit() {
           name="comment"
           rows="3"
           maxlength="2000"
-          placeholder="Детали мероприятия, пожелания по подготовке"
+          placeholder="Пожелания по подготовке или использованию ресурса"
         />
       </label>
-
-      <div class="form-field">
-        <span class="form-label">Участники</span>
-
-        <div v-if="selectedUsers.length > 0" class="booking-form__selected">
-          <button
-            v-for="user in selectedUsers"
-            :key="user.id"
-            type="button"
-            class="booking-form__chip"
-            :aria-label="`Убрать участника ${user.name}`"
-            @click="toggleUser(user)"
-          >
-            {{ user.name }}
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
-
-        <input
-          v-model="userSearch"
-          class="form-input"
-          type="search"
-          placeholder="Поиск по имени или email"
-          autocomplete="off"
-          aria-label="Поиск участников"
-        />
-
-        <div class="booking-form__users" role="group" aria-label="Список пользователей">
-          <p v-if="usersLoading" class="booking-form__hint">Загружаем пользователей…</p>
-          <p v-else-if="users.length === 0" class="booking-form__hint">Никого не нашли.</p>
-          <template v-else>
-            <label v-for="user in users" :key="user.id" class="booking-form__user">
-              <input
-                type="checkbox"
-                :checked="selectedUserIds.has(user.id)"
-                @change="toggleUser(user)"
-              />
-              <span class="booking-form__user-name">{{ user.name }}</span>
-              <span v-if="user.email" class="booking-form__user-email">{{ user.email }}</span>
-            </label>
-          </template>
-        </div>
-      </div>
-
-      <div class="booking-form__responsibles">
-        <span class="form-label">Ответственные за ресурс</span>
-        <p v-if="detailLoading" class="booking-form__hint">Загружаем ответственных…</p>
-        <div v-else-if="responsibles.length > 0" class="booking-form__tags">
-          <UiTag v-for="person in responsibles" :key="person.id">{{ person.name }}</UiTag>
-        </div>
-        <p v-else class="booking-form__hint">
-          Ответственные не назначены — уведомление получит только организатор.
-        </p>
-      </div>
 
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
       <div class="booking-form__actions">
-        <UiButton type="submit" :disabled="submitting">
+        <UiButton type="submit" :disabled="submitting || eventsLoading || events.length === 0">
           {{ submitting ? 'Бронируем…' : 'Забронировать' }}
         </UiButton>
         <UiButton variant="secondary" :disabled="submitting" @click="close">Отмена</UiButton>
@@ -352,93 +291,50 @@ async function submit() {
   font-weight: 600;
 }
 
+.booking-form__events {
+  display: grid;
+  gap: 8px;
+}
+
+.booking-form__select {
+  appearance: auto;
+}
+
 .booking-form__textarea {
   min-height: 86px;
   resize: vertical;
-}
-
-.booking-form__selected {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.booking-form__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-sage-100);
-  color: var(--color-primary-dark);
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.booking-form__chip:hover {
-  background: var(--color-primary-soft);
-  color: var(--color-white);
-}
-
-.booking-form__users {
-  display: grid;
-  max-height: 170px;
-  gap: 2px;
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.booking-form__user {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-  padding: 7px 8px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.booking-form__user:hover {
-  background: var(--color-sage-50);
-}
-
-.booking-form__user input {
-  grid-row: span 2;
-  accent-color: var(--color-primary);
-}
-
-.booking-form__user-name {
-  font-size: 0.84rem;
-  font-weight: 600;
-}
-
-.booking-form__user-email {
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: 0.74rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.booking-form__responsibles {
-  display: grid;
-  gap: 6px;
-}
-
-.booking-form__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .booking-form__hint {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.booking-form__notice {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sage-50);
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.booking-form__retry {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.booking-form__retry:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .booking-form__actions {

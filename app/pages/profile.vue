@@ -50,14 +50,14 @@ async function handleLogout() {
       </div>
 
       <div class="profile-card__actions">
-        <UiButton to="/spaces" variant="secondary">К бронированию</UiButton>
+        <UiButton to="/spaces" variant="secondary">К ресурсам</UiButton>
         <UiButton variant="outline" :disabled="pending" @click="handleLogout">
           {{ pending ? 'Выходим…' : 'Выйти' }}
         </UiButton>
       </div>
     </section>
 
-    <MyBookingsPanel />
+    <MyEventsPanel />
   </AppContent>
 </template>
 

@@ -52,63 +52,70 @@ function handleAdd() {
 
 <template>
   <AppContent>
-    <div class="people-toolbar">
-      <label class="people-search">
-        <span class="visually-hidden">Поиск специалистов</span>
-        <Icon name="material-symbols:search"/>
-        <input v-model="search" type="search" placeholder="Поиск" autocomplete="off" />
-      </label>
+    <template #default="{ date }">
+      <div class="people-toolbar">
+        <label class="people-search">
+          <span class="visually-hidden">Поиск специалистов</span>
+          <Icon name="material-symbols:search" />
+          <input v-model="search" type="search" placeholder="Поиск" autocomplete="off" />
+        </label>
 
-      <label class="people-sort">
-        <span class="visually-hidden">Сортировка</span>
-        <select v-model="sort">
-          <option value="name">По алфавиту</option>
-          <option value="name-desc">По алфавиту, Я–А</option>
-        </select>
-        <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
-          <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </label>
+        <label class="people-sort">
+          <span class="visually-hidden">Сортировка</span>
+          <select v-model="sort">
+            <option value="name">По алфавиту</option>
+            <option value="name-desc">По алфавиту, Я–А</option>
+          </select>
+          <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
+            <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </label>
 
-      <UiButton variant="secondary" class="people-add" @click="handleAdd">
-        Добавить
-        <span aria-hidden="true">+</span>
-      </UiButton>
-    </div>
-
-    <div class="people-meta">
-      <span>{{ countLabel }}</span>
-      <button v-if="search" type="button" class="people-reset" @click="search = ''">Сбросить поиск</button>
-    </div>
-
-    <div v-if="isLoading" class="people-grid" aria-busy="true">
-      <div v-for="index in 4" :key="index" class="person-skeleton" aria-hidden="true">
-        <div class="person-skeleton__media" />
-        <div class="person-skeleton__body">
-          <span class="person-skeleton__title" />
-          <span class="person-skeleton__line" />
-          <span class="person-skeleton__line person-skeleton__line--short" />
-        </div>
+        <UiButton variant="secondary" class="people-add" @click="handleAdd">
+          Добавить
+          <span aria-hidden="true">+</span>
+        </UiButton>
       </div>
-      <span class="visually-hidden">Загружаем специалистов</span>
-    </div>
 
-    <div v-else-if="error" class="people-state surface">
-      <h2>Не удалось загрузить специалистов</h2>
-      <p>Проверьте подключение к серверу и попробуйте ещё раз.</p>
-      <UiButton variant="outline" @click="refresh()">Повторить</UiButton>
-    </div>
+      <div class="people-meta">
+        <span>{{ countLabel }}</span>
+        <button v-if="search" type="button" class="people-reset" @click="search = ''">Сбросить поиск</button>
+      </div>
 
-    <div v-else-if="filteredPeople.length === 0" class="people-state surface">
-      <h2>{{ search ? 'Никого не нашли' : 'Пока нет специалистов' }}</h2>
-      <p v-if="search">Попробуйте изменить запрос или сбросить поиск.</p>
-      <p v-else>Добавьте первого специалиста через панель управления или запустите демо-данные.</p>
-      <UiButton v-if="search" variant="outline" @click="search = ''">Сбросить поиск</UiButton>
-    </div>
+      <div v-if="isLoading" class="people-grid" aria-busy="true">
+        <div v-for="index in 4" :key="index" class="person-skeleton" aria-hidden="true">
+          <div class="person-skeleton__media" />
+          <div class="person-skeleton__body">
+            <span class="person-skeleton__title" />
+            <span class="person-skeleton__line" />
+            <span class="person-skeleton__line person-skeleton__line--short" />
+          </div>
+        </div>
+        <span class="visually-hidden">Загружаем специалистов</span>
+      </div>
 
-    <div v-else class="people-grid">
-      <PersonCard v-for="person in filteredPeople" :key="person.id" :person="person" />
-    </div>
+      <div v-else-if="error" class="people-state surface">
+        <h2>Не удалось загрузить специалистов</h2>
+        <p>Проверьте подключение к серверу и попробуйте ещё раз.</p>
+        <UiButton variant="outline" @click="refresh()">Повторить</UiButton>
+      </div>
+
+      <div v-else-if="filteredPeople.length === 0" class="people-state surface">
+        <h2>{{ search ? 'Никого не нашли' : 'Пока нет специалистов' }}</h2>
+        <p v-if="search">Попробуйте изменить запрос или сбросить поиск.</p>
+        <p v-else>Добавьте первого специалиста через панель управления или запустите демо-данные.</p>
+        <UiButton v-if="search" variant="outline" @click="search = ''">Сбросить поиск</UiButton>
+      </div>
+
+      <div v-else class="people-grid">
+        <PersonCard
+          v-for="person in filteredPeople"
+          :key="person.id"
+          :person="person"
+          :date="date"
+        />
+      </div>
+    </template>
   </AppContent>
 </template>
 

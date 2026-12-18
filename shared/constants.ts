@@ -24,6 +24,14 @@ export const RESOURCE_TYPE_SINGULAR_LABELS: Record<ResourceType, string> = {
 export const BOOKING_STATUSES = ['confirmed', 'cancelled'] as const
 export type BookingStatus = (typeof BOOKING_STATUSES)[number]
 
+export const EVENT_STATUSES = ['active', 'cancelled'] as const
+export type EventStatus = (typeof EVENT_STATUSES)[number]
+
+export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  active: 'Активно',
+  cancelled: 'Отменено',
+}
+
 export const PARTICIPANT_ROLES = ['responsible', 'participant'] as const
 export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number]
 
@@ -34,6 +42,7 @@ export const NOTIFICATION_TYPES = [
   'invitation',
   'booking_created',
   'booking_cancelled',
+  'event_cancelled',
   'invitation_accepted',
   'invitation_declined',
 ] as const

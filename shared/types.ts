@@ -1,5 +1,6 @@
 import type {
   BookingStatus,
+  EventStatus,
   NotificationType,
   ParticipantRole,
   ParticipantStatus,
@@ -58,6 +59,7 @@ export interface EventDto {
   title: string
   organizerId: string
   comment: string | null
+  status: EventStatus
   createdAt: string
   updatedAt: string
 }
@@ -119,13 +121,15 @@ export interface BookingCancelledDto {
   status: 'cancelled'
 }
 
-export type MyBookingRole = 'organizer' | 'responsible' | 'participant'
-
-export interface MyBookingDto {
-  id: string
+export interface EventCancelledDto {
   eventId: string
-  eventTitle: string
-  organizerName: string
+  status: 'cancelled'
+}
+
+export type MyEventRole = 'organizer' | 'responsible' | 'participant'
+
+export interface MyEventBookingDto {
+  id: string
   resourceId: string
   resourceName: string
   resourceType: ResourceType
@@ -135,16 +139,27 @@ export interface MyBookingDto {
   endHour: number
   status: BookingStatus
   comment: string | null
-  role: MyBookingRole
-  canCancel: boolean
+  canRemove: boolean
   calendarUrl: string
   googleCalendarUrl: string
+}
+
+export interface MyEventDto {
+  id: string
+  title: string
+  organizerName: string
+  comment: string | null
+  status: EventStatus
+  role: MyEventRole
+  canManage: boolean
+  canCancel: boolean
+  bookings: MyEventBookingDto[]
   createdAt: string
 }
 
-export interface MyBookingsResponse {
-  upcoming: MyBookingDto[]
-  past: MyBookingDto[]
+export interface MyEventsResponse {
+  active: MyEventDto[]
+  cancelled: MyEventDto[]
 }
 
 export interface NotificationsResponse {

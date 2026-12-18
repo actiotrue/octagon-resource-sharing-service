@@ -23,6 +23,7 @@ export default defineEventHandler(async (event): Promise<InvitationDto[]> => {
       and(
         eq(eventParticipants.userId, user.id),
         eq(eventParticipants.status, 'pending'),
+        eq(events.status, 'active'),
       ),
     )
     .orderBy(desc(eventParticipants.createdAt))

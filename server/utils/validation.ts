@@ -56,20 +56,28 @@ export const userSearchQuerySchema = z.object({
 
 const uuidListSchema = z.array(uuidSchema).max(50).default([])
 
-export const createBookingSchema = z
+export const createEventSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Укажите название мероприятия')
+    .max(200, 'Название мероприятия слишком длинное'),
+  comment: z.string().trim().max(2000, 'Комментарий слишком длинный').optional().nullable(),
+  participantIds: uuidListSchema.optional(),
+  responsibleIds: uuidListSchema.optional(),
+})
+
+export const eventListQuerySchema = z.object({
+  manageable: z.enum(['0', '1']).optional(),
+})
+
+export const addEventBookingSchema = z
   .object({
     resourceId: uuidSchema,
     date: isoDateSchema,
     startHour: z.number().int().min(SLOT_START_HOUR).max(SLOT_END_HOUR - 1),
     endHour: z.number().int().min(SLOT_START_HOUR + 1).max(SLOT_END_HOUR),
-    title: z
-      .string()
-      .trim()
-      .min(1, 'Укажите название мероприятия')
-      .max(200, 'Название мероприятия слишком длинное'),
     comment: z.string().trim().max(2000, 'Комментарий слишком длинный').optional().nullable(),
-    participantIds: uuidListSchema.optional(),
-    responsibleIds: uuidListSchema.optional(),
   })
   .superRefine((value, ctx) => {
     if (!isValidSlotRange(value.startHour, value.endHour)) {

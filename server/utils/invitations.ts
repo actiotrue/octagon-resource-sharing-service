@@ -51,7 +51,12 @@ export async function respondToInvitation(
     }
 
     const [eventRow] = await tx
-      .select({ id: events.id, title: events.title, organizerId: events.organizerId })
+      .select({
+        id: events.id,
+        title: events.title,
+        organizerId: events.organizerId,
+        status: events.status,
+      })
       .from(events)
       .where(eq(events.id, eventId))
       .limit(1)
@@ -61,6 +66,14 @@ export async function respondToInvitation(
         statusCode: 404,
         statusMessage: 'Мероприятие не найдено',
         data: { code: 'EVENT_NOT_FOUND', message: 'Мероприятие не найдено' },
+      })
+    }
+
+    if (eventRow.status !== 'active') {
+      throw createError({
+        statusCode: 409,
+        statusMessage: 'Мероприятие отменено',
+        data: { code: 'EVENT_CANCELLED', message: 'Мероприятие отменено' },
       })
     }
 
