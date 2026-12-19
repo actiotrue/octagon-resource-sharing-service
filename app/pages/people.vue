@@ -45,9 +45,6 @@ const countLabel = computed(() => {
   return `${count} специалистов`
 })
 
-function handleAdd() {
-  return
-}
 </script>
 
 <template>
