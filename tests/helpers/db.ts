@@ -84,10 +84,6 @@ export interface InsertBookingInput {
   comment?: string | null
 }
 
-/**
- * Прямая вставка брони для фикстур, которые нельзя получить через API
- * (например, прошедшая подтверждённая бронь).
- */
 export async function insertBooking(input: InsertBookingInput): Promise<{ id: string }> {
   const client = await getPool().connect()
 
