@@ -46,7 +46,7 @@ const countLabel = computed(() => {
 })
 
 function handleAdd() {
-  show('Добавление ресурсов появится в админке на следующем этапе.')
+  return
 }
 </script>
 
@@ -71,10 +71,10 @@ function handleAdd() {
           </svg>
         </label>
 
-        <UiButton variant="secondary" class="people-add" @click="handleAdd">
+        <!-- <UiButton variant="secondary" class="people-add" @click="handleAdd">
           Добавить
           <span aria-hidden="true">+</span>
-        </UiButton>
+        </UiButton> -->
       </div>
 
       <div class="people-meta">
