@@ -50,7 +50,6 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     role: userRoleEnum('role').default('user').notNull(),
     avatarUrl: text('avatar_url'),
-    calendarToken: varchar('calendar_token', { length: 64 }).unique(),
     ...timestamps,
   },
   (table) => [index('users_role_idx').on(table.role)],

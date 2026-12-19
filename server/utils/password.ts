@@ -29,7 +29,3 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   const actual = (await scryptAsync(password, salt, expected.length)) as Buffer
   return expected.length === actual.length && timingSafeEqual(expected, actual)
 }
-
-export function createCalendarToken(): string {
-  return randomBytes(24).toString('base64url')
-}

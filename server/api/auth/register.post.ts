@@ -2,7 +2,7 @@ import { createError, setResponseStatus } from 'h3'
 import { eq } from 'drizzle-orm'
 import { db } from '../../db'
 import { users } from '../../db/schema'
-import { createCalendarToken, hashPassword } from '../../utils/password'
+import { hashPassword } from '../../utils/password'
 import { setSessionUser } from '../../utils/auth'
 import { parseBody, registerSchema } from '../../utils/validation'
 import type { AuthUserDto } from '../../../shared/types'
@@ -32,7 +32,6 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
   }
 
   const passwordHash = await hashPassword(body.password)
-  const calendarToken = createCalendarToken()
 
   let createdUser: AuthUserDto
 
@@ -44,7 +43,6 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
         email: body.email,
         passwordHash,
         role: 'user',
-        calendarToken,
       })
       .returning({
         id: users.id,
@@ -52,7 +50,6 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
         email: users.email,
         role: users.role,
         avatarUrl: users.avatarUrl,
-        calendarToken: users.calendarToken,
       })
 
     if (!created) {

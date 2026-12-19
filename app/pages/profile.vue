@@ -12,34 +12,8 @@ definePageMeta({
 const { user, logout } = useAuth()
 const { show } = useNotice()
 const pending = ref(false)
-const requestUrl = useRequestURL()
 
 const roleLabel = computed(() => (user.value ? USER_ROLE_LABELS[user.value.role] : ''))
-const feedUrl = computed(() => {
-  const token = user.value?.calendarToken
-  return token ? `${requestUrl.origin}/api/calendar/${token}.ics` : ''
-})
-
-function selectFeedInput(event: FocusEvent) {
-  const target = event.target
-
-  if (target instanceof HTMLInputElement) {
-    target.select()
-  }
-}
-
-async function copyFeedUrl() {
-  if (!feedUrl.value) {
-    return
-  }
-
-  try {
-    await navigator.clipboard.writeText(feedUrl.value)
-    show('Ссылка на календарь скопирована.')
-  } catch {
-    show('Не удалось скопировать ссылку. Выделите её и скопируйте вручную.')
-  }
-}
 
 async function handleLogout() {
   if (pending.value) {
@@ -80,39 +54,6 @@ async function handleLogout() {
         <UiButton variant="outline" :disabled="pending" @click="handleLogout">
           {{ pending ? 'Выходим…' : 'Выйти' }}
         </UiButton>
-      </div>
-    </section>
-
-    <section
-      v-if="user?.calendarToken"
-      class="profile-card surface"
-      aria-labelledby="calendar-feed-title"
-    >
-      <div class="profile-feed__content">
-        <p class="eyebrow">Календарь</p>
-        <h2 id="calendar-feed-title" class="profile-feed__title">Подписка на календарь</h2>
-        <p class="profile-feed__text">
-          Добавьте персональную ссылку в Google Календарь («Другие календари» → «По URL») или
-          Apple Календарь («Файл» → «Новая подписка на календарь»). В фид попадают
-          подтверждённые брони ваших мероприятий.
-        </p>
-
-        <div class="profile-feed__row">
-          <input
-            class="form-input profile-feed__input"
-            type="text"
-            readonly
-            :value="feedUrl"
-            aria-label="Ссылка на ICS-фид"
-            @focus="selectFeedInput"
-          />
-          <UiButton variant="secondary" @click="copyFeedUrl">Скопировать</UiButton>
-          <UiButton :href="feedUrl" variant="outline">Скачать .ics</UiButton>
-        </div>
-
-        <p class="profile-feed__hint">
-          Ссылка содержит секретный токен — не передавайте её посторонним.
-        </p>
       </div>
     </section>
 
@@ -169,47 +110,6 @@ async function handleLogout() {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.profile-feed__content {
-  display: grid;
-  width: 100%;
-  gap: 6px;
-}
-
-.profile-feed__title {
-  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
-  letter-spacing: -0.01em;
-}
-
-.profile-feed__text {
-  max-width: 820px;
-  margin-top: 4px;
-  color: var(--color-muted);
-  font-size: 0.86rem;
-  line-height: 1.5;
-}
-
-.profile-feed__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.profile-feed__input {
-  min-width: 260px;
-  flex: 1 1 320px;
-  font-size: 0.8rem;
-}
-
-.profile-feed__row :deep(.ui-button) {
-  flex: 0 0 auto;
-}
-
-.profile-feed__hint {
-  color: var(--color-subtle);
-  font-size: 0.74rem;
 }
 
 .profile-grid {
@@ -285,10 +185,6 @@ async function handleLogout() {
 @media (max-width: 560px) {
   .profile-card {
     align-items: flex-start;
-  }
-
-  .profile-feed__row :deep(.ui-button) {
-    flex: 1 1 auto;
   }
 
   .profile-card__avatar {

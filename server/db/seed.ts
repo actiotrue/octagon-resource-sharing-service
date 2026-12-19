@@ -78,7 +78,6 @@ async function seed() {
           email: adminCredentials.email,
           passwordHash: adminPassword,
           role: 'admin',
-          calendarToken: 'seed-admin-calendar-token',
         },
       ])
       .onConflictDoUpdate({
@@ -89,7 +88,6 @@ async function seed() {
           passwordHash: sql`excluded.password_hash`,
           role: sql`excluded.role`,
           avatarUrl: sql`excluded.avatar_url`,
-          calendarToken: sql`excluded.calendar_token`,
         },
       })
 
