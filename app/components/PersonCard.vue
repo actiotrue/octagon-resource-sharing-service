@@ -1,12 +1,42 @@
 <script setup lang="ts">
-import type { ResourceDto } from '~~/shared/types'
+import type { AvailabilityDto, BookingCreatedDto, ResourceDto } from '~~/shared/types'
 
 const props = defineProps<{
   person: ResourceDto
+  date: string
 }>()
 
 const expanded = ref(false)
 const { show } = useNotice()
+const { user } = useAuth()
+
+const selectedHours = ref<number[]>([])
+const bookingOpen = ref(false)
+const successOpen = ref(false)
+const lastBooking = ref<BookingCreatedDto | null>(null)
+const conflictOpen = ref(false)
+const conflictMessage = ref('')
+const conflictHours = ref<number[]>([])
+
+const {
+  data: availability,
+  status,
+  refresh: refreshAvailability,
+} = await useAsyncData(
+  `person-availability-${props.person.id}`,
+  () =>
+    $fetch<AvailabilityDto>(`/api/resources/${props.person.id}/availability`, {
+      query: { date: props.date },
+    }),
+  { watch: [() => props.date] },
+)
+
+watch(
+  () => props.date,
+  () => {
+    selectedHours.value = []
+  },
+)
 
 const specialty = computed(() => {
   const firstSentence = props.person.description.split(/[.!?]/)[0]?.trim() ?? ''
@@ -19,39 +49,131 @@ const specialty = computed(() => {
   return 'Специалист'
 })
 
-function invite() {
-  show('Приглашение можно будет отправить после подключения авторизации и мероприятий.')
+const slots = computed(() => availability.value?.slots ?? [])
+const availableCount = computed(() => slots.value.filter((slot) => slot.available).length)
+const isLoading = computed(() => status.value === 'pending' || status.value === 'idle')
+const isError = computed(() => status.value === 'error')
+
+const selectedLabel = computed(() => {
+  const hours = [...selectedHours.value].sort((a, b) => a - b)
+
+  if (hours.length === 0) {
+    return ''
+  }
+
+  const from = String(hours[0]).padStart(2, '0')
+  const to = String(hours.at(-1)! + 1).padStart(2, '0')
+
+  return `${from}:00–${to}:00`
+})
+
+function handleBooking() {
+  if (selectedHours.value.length === 0) {
+    show('Выберите хотя бы один свободный час в сетке слотов.')
+    return
+  }
+
+  if (!user.value) {
+    show('Войдите, чтобы забронировать специалиста.')
+    void navigateTo('/login')
+    return
+  }
+
+  bookingOpen.value = true
+}
+
+function handleBookingCreated(payload: BookingCreatedDto) {
+  lastBooking.value = payload
+  successOpen.value = true
+  selectedHours.value = []
+  void refreshAvailability()
+  void refreshNuxtData(myEventsKey(user.value?.id))
+}
+
+function handleBookingConflict(payload: { message: string; conflictingHours: number[] }) {
+  conflictMessage.value = payload.message
+  conflictHours.value = payload.conflictingHours
+  conflictOpen.value = true
+  selectedHours.value = []
+  void refreshAvailability()
 }
 </script>
 
 <template>
   <article class="person-card">
-    <div class="person-card__media">
-      <ResourceMedia type="person" :name="person.name" :image-url="person.imageUrl" />
-      <UiTag class="person-card__tag" variant="white">{{ specialty }}</UiTag>
+    <div class="person-card__top">
+      <div class="person-card__media">
+        <ResourceMedia type="person" :name="person.name" :image-url="person.imageUrl" />
+        <UiTag class="person-card__tag" variant="white">{{ specialty }}</UiTag>
+      </div>
+
+      <div class="person-card__content">
+        <h2 class="person-card__name">{{ person.name }}</h2>
+        <p
+          class="person-card__description"
+          :class="{ 'person-card__description--expanded': expanded }"
+        >
+          {{ person.description }}
+        </p>
+      </div>
     </div>
 
-    <div class="person-card__content">
-      <h2 class="person-card__name">{{ person.name }}</h2>
-      <p class="person-card__description" :class="{ 'person-card__description--expanded': expanded }">
-        {{ person.description }}
-      </p>
+    <div class="person-card__booking">
+      <div class="person-card__summary">
+        <span v-if="isError">Не удалось загрузить доступность</span>
+        <span v-else-if="isLoading">Проверяем доступность…</span>
+        <span v-else>{{ availableCount }} из {{ slots.length }} слотов свободно</span>
+
+        <span v-if="selectedLabel" class="person-card__selection">
+          Выбрано: {{ selectedLabel }}
+        </span>
+        <span v-else-if="!isLoading && !isError" class="person-card__hint">
+          Непрерывный интервал
+        </span>
+
+        <button
+          v-if="isError"
+          type="button"
+          class="person-card__retry"
+          @click="refreshAvailability()"
+        >
+          Повторить
+        </button>
+      </div>
+
+      <SlotGrid v-model="selectedHours" :slots="slots" :loading="isLoading" />
 
       <div class="person-card__actions">
-        <UiButton size="sm" @click="invite">Пригласить</UiButton>
+        <UiButton size="sm" @click="handleBooking">Забронировать</UiButton>
         <UiButton size="sm" variant="secondary" @click="expanded = !expanded">
           {{ expanded ? 'Свернуть' : 'Подробнее' }}
         </UiButton>
       </div>
     </div>
+
+    <BookingModal
+      v-model:open="bookingOpen"
+      :resource="person"
+      :date="date"
+      :hours="selectedHours"
+      @created="handleBookingCreated"
+      @conflict="handleBookingConflict"
+    />
+
+    <BookingSuccessDialog v-model:open="successOpen" :result="lastBooking" />
+
+    <ErrorDialog
+      v-model:open="conflictOpen"
+      :message="conflictMessage"
+      :conflicting-hours="conflictHours"
+    />
   </article>
 </template>
 
 <style scoped>
 .person-card {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr);
-  gap: 18px;
+  gap: 14px;
   padding: 12px;
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
@@ -63,6 +185,12 @@ function invite() {
 .person-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
+}
+
+.person-card__top {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 18px;
 }
 
 .person-card__media {
@@ -101,7 +229,6 @@ function invite() {
 .person-card__description {
   display: -webkit-box;
   overflow: hidden;
-  margin-bottom: 12px;
   color: var(--color-muted);
   font-size: 0.82rem;
   line-height: 1.4;
@@ -115,20 +242,58 @@ function invite() {
   -webkit-line-clamp: unset;
 }
 
-.person-card__actions {
+.person-card__booking {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.person-card__summary {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 18px;
+  color: var(--color-muted);
+  font-size: 0.74rem;
+}
+
+.person-card__selection {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.person-card__hint {
+  color: var(--color-subtle);
+}
+
+.person-card__retry {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.person-card__retry:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.person-card__actions {
+  display: flex;
   gap: 8px;
-  margin-top: auto;
 }
 
 .person-card__actions :deep(.ui-button) {
-  min-width: 112px;
+  min-height: 36px;
   flex: 1;
 }
 
 @media (max-width: 1200px) {
-  .person-card {
+  .person-card__top {
     grid-template-columns: 128px minmax(0, 1fr);
   }
 
@@ -138,7 +303,7 @@ function invite() {
 }
 
 @media (max-width: 640px) {
-  .person-card {
+  .person-card__top {
     grid-template-columns: 104px minmax(0, 1fr);
     gap: 12px;
   }
@@ -150,14 +315,10 @@ function invite() {
   .person-card__name {
     font-size: 1.02rem;
   }
-
-  .person-card__actions {
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 440px) {
-  .person-card {
+  .person-card__top {
     grid-template-columns: 1fr;
   }
 

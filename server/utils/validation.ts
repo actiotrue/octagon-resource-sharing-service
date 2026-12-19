@@ -1,6 +1,7 @@
 import { createError, getQuery, readBody, type H3Event } from 'h3'
 import { z } from 'zod'
-import { RESOURCE_TYPES } from '../../shared/constants'
+import { RESOURCE_TYPES, SLOT_END_HOUR, SLOT_START_HOUR } from '../../shared/constants'
+import { isValidSlotRange } from './slots'
 
 export const uuidSchema = z.string().uuid('Ожидается UUID')
 
@@ -48,6 +49,45 @@ export const resourceListQuerySchema = z.object({
 export const availabilityQuerySchema = z.object({
   date: isoDateSchema,
 })
+
+export const userSearchQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+})
+
+const uuidListSchema = z.array(uuidSchema).max(50).default([])
+
+export const createEventSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Укажите название мероприятия')
+    .max(200, 'Название мероприятия слишком длинное'),
+  comment: z.string().trim().max(2000, 'Комментарий слишком длинный').optional().nullable(),
+  participantIds: uuidListSchema.optional(),
+  responsibleIds: uuidListSchema.optional(),
+})
+
+export const eventListQuerySchema = z.object({
+  manageable: z.enum(['0', '1']).optional(),
+})
+
+export const addEventBookingSchema = z
+  .object({
+    resourceId: uuidSchema,
+    date: isoDateSchema,
+    startHour: z.number().int().min(SLOT_START_HOUR).max(SLOT_END_HOUR - 1),
+    endHour: z.number().int().min(SLOT_START_HOUR + 1).max(SLOT_END_HOUR),
+    comment: z.string().trim().max(2000, 'Комментарий слишком длинный').optional().nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (!isValidSlotRange(value.startHour, value.endHour)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endHour'],
+        message: 'Выберите непрерывный интервал: начало должно быть раньше окончания',
+      })
+    }
+  })
 
 export function validationError(event: H3Event, details: unknown): never {
   throw createError({

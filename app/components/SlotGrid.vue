@@ -23,20 +23,47 @@ function toggle(slot: AvailabilitySlot) {
     return
   }
 
-  const next = new Set(props.modelValue)
+  const hours = [...props.modelValue].sort((a, b) => a - b)
 
-  if (next.has(slot.hour)) {
-    next.delete(slot.hour)
-  } else {
-    next.add(slot.hour)
+  if (hours.length === 0) {
+    emit('update:modelValue', [slot.hour])
+    return
   }
 
-  emit('update:modelValue', [...next].sort((a, b) => a - b))
+  const min = hours[0]!
+  const max = hours.at(-1)!
+
+  if (hours.includes(slot.hour)) {
+    if (hours.length === 1) {
+      emit('update:modelValue', [])
+      return
+    }
+
+    if (slot.hour === min) {
+      emit('update:modelValue', hours.slice(1))
+      return
+    }
+
+    if (slot.hour === max) {
+      emit('update:modelValue', hours.slice(0, -1))
+      return
+    }
+
+    emit('update:modelValue', [slot.hour])
+    return
+  }
+
+  if (slot.hour === min - 1 || slot.hour === max + 1) {
+    emit('update:modelValue', [...hours, slot.hour].sort((a, b) => a - b))
+    return
+  }
+
+  emit('update:modelValue', [slot.hour])
 }
 
 function slotAriaLabel(slot: AvailabilitySlot): string {
   if (!slot.available) {
-    return `${slot.label} — занято`
+    return `${slot.label} — недоступно`
   }
 
   return `${slot.label} — ${selected.value.has(slot.hour) ? 'выбрано' : 'свободно'}`

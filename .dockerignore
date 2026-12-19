@@ -1,0 +1,12 @@
+node_modules
+.nuxt
+.output
+.data
+.git
+.env
+.env.*
+docs
+tests
+AGENTS.md
+TODO.txt
+*.log

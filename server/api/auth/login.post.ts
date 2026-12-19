@@ -28,6 +28,7 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
       email: users.email,
       role: users.role,
       avatarUrl: users.avatarUrl,
+      calendarToken: users.calendarToken,
       passwordHash: users.passwordHash,
     })
     .from(users)
@@ -47,6 +48,7 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
       email: user.email,
       role: user.role,
       avatarUrl: user.avatarUrl,
+      calendarToken: user.calendarToken,
     },
   }
 })

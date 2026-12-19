@@ -1,6 +1,6 @@
 <script setup lang="ts">
 useHead({
-  title: 'Пространства — СБР',
+  title: 'СБР — сервис бронирования ресурсов',
 })
 definePageMeta({
   layout: 'landing',

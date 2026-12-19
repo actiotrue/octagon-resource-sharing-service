@@ -15,19 +15,17 @@ const typeLabel = computed(() => RESOURCE_TYPE_LABELS[props.type])
   <div class="resource-media">
     <img v-if="imageUrl" :src="imageUrl" :alt="name" loading="lazy" decoding="async" />
     <div v-else class="resource-media__placeholder" aria-hidden="true">
-      <svg v-if="type === 'equipment'" class="resource-media__icon" viewBox="0 0 64 64" fill="none">
-        <path d="M12 21h12l4-7h12l4 7h8v31H12V21Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
-        <circle cx="34" cy="35" r="9.5" stroke="currentColor" stroke-width="2.4" />
-        <path d="M15 50h34" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-      </svg>
-      <svg v-else-if="type === 'person'" class="resource-media__icon" viewBox="0 0 64 64" fill="none">
-        <circle cx="32" cy="22" r="9" stroke="currentColor" stroke-width="2.4" />
-        <path d="M14 54c2.2-12 9.3-18 18-18s15.8 6 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-      </svg>
-      <svg v-else class="resource-media__icon" viewBox="0 0 64 64" fill="none">
-        <path d="M8 54V15l24-8v47M32 54h24V27L32 19" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
-        <path d="M14 24h4M14 32h4M14 40h4M14 48h4M44 35h4M44 43h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-      </svg>
+      <Icon
+        v-if="type === 'equipment'"
+        name="material-symbols:videocam"
+        class="resource-media__icon"
+      />
+      <Icon
+        v-else-if="type === 'person'"
+        name="material-symbols:person"
+        class="resource-media__icon"
+      />
+      <Icon v-else name="material-symbols:meeting-room" class="resource-media__icon" />
       <span class="resource-media__placeholder-label">{{ typeLabel }}</span>
     </div>
   </div>
@@ -65,8 +63,9 @@ const typeLabel = computed(() => RESOURCE_TYPE_LABELS[props.type])
 }
 
 .resource-media__icon {
-  width: clamp(46px, 5vw, 66px);
-  height: clamp(46px, 5vw, 66px);
+  flex: 0 0 auto;
+  font-size: clamp(46px, 5vw, 66px);
+  line-height: 1;
   opacity: 0.85;
 }
 

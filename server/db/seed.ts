@@ -4,7 +4,6 @@ import { db, pool } from './index'
 import {
   bookingSlots,
   bookings,
-  eventParticipants,
   events,
   notifications,
   resourceResponsibles,
@@ -199,6 +198,12 @@ async function seed() {
         },
       })
 
+    // Организатор теперь считается ответственным по умолчанию и не может
+    // быть приглашённым участником собственного мероприятия.
+    await tx.execute(
+      sql`delete from event_participants ep using events e where ep.event_id = e.id and ep.user_id = e.organizer_id`,
+    )
+
     await tx
       .insert(bookings)
       .values([
@@ -275,24 +280,6 @@ async function seed() {
       })
 
     await tx
-      .insert(eventParticipants)
-      .values([
-        {
-          eventId: ids.events.shoot,
-          userId: ids.users.admin,
-          role: 'responsible',
-          status: 'pending',
-        },
-        {
-          eventId: ids.events.meeting,
-          userId: ids.users.admin,
-          role: 'participant',
-          status: 'pending',
-        },
-      ])
-      .onConflictDoNothing()
-
-    await tx
       .insert(notifications)
       .values([
         {
@@ -300,9 +287,9 @@ async function seed() {
           userId: ids.users.admin,
           eventId: ids.events.shoot,
           bookingId: ids.bookings.shoot,
-          type: 'invitation',
-          title: 'Приглашение: Съёмки в Первомайском',
-          body: 'Вас пригласили на мероприятие «Съёмки в Первомайском» в ресурсе «Иван Иванов».',
+          type: 'booking_created',
+          title: 'Бронирование создано: Съёмки в Первомайском',
+          body: `Вы забронировали «Иван Иванов» на ${demoDate}, 10:00–12:00.`,
         },
       ])
       .onConflictDoUpdate({

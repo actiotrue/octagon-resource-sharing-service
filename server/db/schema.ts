@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import {
   BOOKING_STATUSES,
+  EVENT_STATUSES,
   NOTIFICATION_TYPES,
   PARTICIPANT_ROLES,
   PARTICIPANT_STATUSES,
@@ -27,6 +28,7 @@ import {
 export const userRoleEnum = pgEnum('user_role', USER_ROLES)
 export const resourceTypeEnum = pgEnum('resource_type', RESOURCE_TYPES)
 export const bookingStatusEnum = pgEnum('booking_status', BOOKING_STATUSES)
+export const eventStatusEnum = pgEnum('event_status', EVENT_STATUSES)
 export const participantRoleEnum = pgEnum('participant_role', PARTICIPANT_ROLES)
 export const participantStatusEnum = pgEnum('participant_status', PARTICIPANT_STATUSES)
 export const notificationTypeEnum = pgEnum('notification_type', NOTIFICATION_TYPES)
@@ -98,9 +100,13 @@ export const events = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     comment: text('comment'),
+    status: eventStatusEnum('status').default('active').notNull(),
     ...timestamps,
   },
-  (table) => [index('events_organizer_idx').on(table.organizerId)],
+  (table) => [
+    index('events_organizer_idx').on(table.organizerId),
+    index('events_status_idx').on(table.status),
+  ],
 )
 
 export const eventParticipants = pgTable(
