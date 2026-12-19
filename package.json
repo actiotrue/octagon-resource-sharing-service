@@ -10,6 +10,7 @@
     "postinstall": "nuxt prepare",
     "lint": "oxlint .",
     "typecheck": "nuxt typecheck",
+    "test": "nuxt build && vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
@@ -36,6 +37,7 @@
     "oxlint": "^1.91.0",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   }
 }
