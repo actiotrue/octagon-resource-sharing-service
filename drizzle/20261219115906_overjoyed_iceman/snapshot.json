@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b8f18430-b1c7-4e2d-9c9c-5ab9fa13152e",
+  "prevIds": [
+    "0ca01486-9860-4182-ac59-24e7023f514b"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|uq|public.users.users_calendar_token_key",
+        "n|uq|public.users.users_calendar_token_key",
+        "e|uq|public.users.users_calendar_token_key",
+        "n|con|public.users.users_calendar_token_key",
+        "n|rel|public.users_calendar_token_key"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "e|col|public.users.calendar_token"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.users.calendar_token"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "calendar_token"
+      ],
+      "writes": [
+        "s|col|public.users.calendar_token",
+        "n|col|public.users.calendar_token",
+        "e|col|public.users.calendar_token"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"users\",\"calendar_token\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"users\",\"users_calendar_token_key\"]"
+    }
+  ]
+}

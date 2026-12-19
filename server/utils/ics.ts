@@ -152,26 +152,14 @@ function buildVeventLines(input: BookingCalendarInput): string[] {
   ]
 }
 
-function renderCalendar(lines: string[], extraHeaderLines: string[] = []): string {
-  const allLines = [
-    ...CALENDAR_HEADER,
-    ...extraHeaderLines,
-    ...lines,
-    'END:VCALENDAR',
-  ]
+function renderCalendar(lines: string[]): string {
+  const allLines = [...CALENDAR_HEADER, ...lines, 'END:VCALENDAR']
 
   return `${allLines.map(foldLine).join('\r\n')}\r\n`
 }
 
 export function buildBookingIcs(input: BookingCalendarInput): string {
   return renderCalendar(buildVeventLines(input))
-}
-
-export function buildCalendarFeedIcs(bookings: BookingCalendarInput[]): string {
-  return renderCalendar(
-    bookings.flatMap((booking) => buildVeventLines(booking)),
-    ['X-WR-CALNAME:СБР — мои бронирования'],
-  )
 }
 
 export function buildGoogleCalendarUrl(input: BookingCalendarInput): string {

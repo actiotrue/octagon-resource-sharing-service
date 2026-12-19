@@ -85,7 +85,6 @@ export interface NotificationDto {
 
 export interface AuthUserDto extends UserSummary {
   role: UserRole
-  calendarToken: string | null
 }
 
 export interface BookingCreatedDto {
