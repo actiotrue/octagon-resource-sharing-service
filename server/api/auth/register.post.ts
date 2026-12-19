@@ -52,6 +52,7 @@ export default defineEventHandler(async (event): Promise<{ user: AuthUserDto }> 
         email: users.email,
         role: users.role,
         avatarUrl: users.avatarUrl,
+        calendarToken: users.calendarToken,
       })
 
     if (!created) {

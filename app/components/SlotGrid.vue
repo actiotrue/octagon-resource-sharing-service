@@ -63,7 +63,7 @@ function toggle(slot: AvailabilitySlot) {
 
 function slotAriaLabel(slot: AvailabilitySlot): string {
   if (!slot.available) {
-    return `${slot.label} — занято`
+    return `${slot.label} — недоступно`
   }
 
   return `${slot.label} — ${selected.value.has(slot.hour) ? 'выбрано' : 'свободно'}`

@@ -293,4 +293,38 @@ describe('Мероприятия и приглашения', () => {
     expect(outsiderResponse.status).toBe(404)
     expect(errorData(outsiderResponse)?.code).toBe('INVITATION_NOT_FOUND')
   })
+
+  it('обрабатывает приглашение только один раз при одновременных запросах', async () => {
+    const organizer = await registerUser({ name: 'Организатор' })
+    const participant = await registerUser({ name: 'Участник' })
+    const event = await createEventAs(organizer.client, {
+      title: 'Одновременный ответ',
+      participantIds: [participant.user.id],
+    })
+
+    for (let index = 0; index < 4; index += 1) {
+      const nextEvent = index === 0
+        ? event
+        : await createEventAs(organizer.client, {
+            title: `Одновременный ответ ${index}`,
+            participantIds: [participant.user.id],
+          })
+
+      const [accept, decline] = await Promise.all([
+        participant.client.post(`/api/invitations/${nextEvent.id}/accept`),
+        participant.client.post(`/api/invitations/${nextEvent.id}/decline`),
+      ])
+
+      expect([accept.status, decline.status].sort()).toEqual([200, 409])
+      const rejected = accept.status === 409 ? accept : decline
+      expect(errorData(rejected)?.code).toBe('INVITATION_ALREADY_RESPONDED')
+
+      const invitations = await participant.client.get<InvitationDto[]>('/api/invitations')
+      expect(invitations.data.some((item) => item.eventId === nextEvent.id)).toBe(false)
+
+      const events = await participant.client.get<MyEventsResponse>('/api/events')
+      const accepted = accept.status === 200
+      expect(events.data.active.some((item) => item.id === nextEvent.id)).toBe(accepted)
+    }
+  })
 })

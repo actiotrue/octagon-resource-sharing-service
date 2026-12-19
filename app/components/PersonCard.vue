@@ -87,6 +87,7 @@ function handleBookingCreated(payload: BookingCreatedDto) {
   successOpen.value = true
   selectedHours.value = []
   void refreshAvailability()
+  void refreshNuxtData(myEventsKey(user.value?.id))
 }
 
 function handleBookingConflict(payload: { message: string; conflictingHours: number[] }) {

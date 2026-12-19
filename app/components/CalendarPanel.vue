@@ -10,6 +10,22 @@ const emit = defineEmits<{
 }>()
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const HOLIDAYS = new Set([
+  '01-01',
+  '01-02',
+  '01-03',
+  '01-04',
+  '01-05',
+  '01-06',
+  '01-07',
+  '01-08',
+  '02-23',
+  '03-08',
+  '05-01',
+  '05-09',
+  '06-12',
+  '11-04',
+])
 const today = todayIso()
 
 const viewDate = ref(startOfMonth(fromIsoDate(props.modelValue)))
@@ -43,12 +59,14 @@ const days = computed(() => {
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)
     const key = toIsoDate(date)
     const dayOfWeek = date.getDay()
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
 
     return {
       key,
       day: date.getDate(),
       inMonth: date.getMonth() === month,
-      isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
+      isWeekend: isWeekend || HOLIDAYS.has(key.slice(5)),
+      isPast: key < today,
       isToday: key === today,
       isSelected: key === props.modelValue,
       label: formatFullDate(key),
@@ -65,6 +83,10 @@ function changeMonth(delta: number) {
 }
 
 function selectDay(key: string) {
+  if (key < today) {
+    return
+  }
+
   emit('update:modelValue', key)
 }
 </script>
@@ -106,12 +128,14 @@ function selectDay(key: string) {
         :class="{
           'calendar-panel__day--outside': !day.inMonth,
           'calendar-panel__day--weekend': day.isWeekend,
+          'calendar-panel__day--past': day.isPast,
           'calendar-panel__day--today': day.isToday,
           'calendar-panel__day--selected': day.isSelected,
         }"
+        :disabled="day.isPast"
         :aria-label="day.label"
         :aria-pressed="day.isSelected"
-        :tabindex="day.inMonth ? 0 : -1"
+        :tabindex="day.inMonth && !day.isPast ? 0 : -1"
         @click="selectDay(day.key)"
       >
         {{ day.day }}
@@ -206,7 +230,7 @@ function selectDay(key: string) {
     opacity 160ms var(--ease-out);
 }
 
-.calendar-panel__day:hover {
+.calendar-panel__day:hover:not(:disabled) {
   background: var(--color-sage-50);
 }
 
@@ -216,6 +240,15 @@ function selectDay(key: string) {
 
 .calendar-panel__day--outside {
   opacity: 0.34;
+}
+
+.calendar-panel__day--past,
+.calendar-panel__day--past:hover {
+  background: transparent;
+  color: var(--color-subtle);
+  cursor: not-allowed;
+  opacity: 0.45;
+  text-decoration: line-through;
 }
 
 .calendar-panel__day--today {

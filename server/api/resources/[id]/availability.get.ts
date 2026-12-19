@@ -5,6 +5,7 @@ import { resources } from '../../../db/schema'
 import type { AvailabilityDto } from '../../../../shared/types'
 import { getBookedHours } from '../../../utils/booking'
 import { buildAvailabilitySlots } from '../../../utils/slots'
+import { getDatePartsInTimezone, isSlotInPast } from '../../../utils/time'
 import { availabilityQuerySchema, parseQuery, uuidSchema } from '../../../utils/validation'
 
 export default defineEventHandler(async (event): Promise<AvailabilityDto> => {
@@ -35,11 +36,15 @@ export default defineEventHandler(async (event): Promise<AvailabilityDto> => {
   }
 
   const bookedHours = await getBookedHours(resourceId, date)
+  const now = getDatePartsInTimezone()
 
   return {
     date,
     resourceId,
     bookedHours,
-    slots: buildAvailabilitySlots(bookedHours),
+    slots: buildAvailabilitySlots(bookedHours).map((slot) => ({
+      ...slot,
+      available: slot.available && !isSlotInPast(date, slot.hour, now),
+    })),
   }
 })

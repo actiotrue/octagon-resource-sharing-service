@@ -390,6 +390,7 @@ export async function listUserEvents(
     const dto: MyEventDto = {
       id: row.id,
       title: row.title,
+      organizerId: row.organizerId,
       organizerName: row.organizerName,
       comment: row.comment,
       status: row.status,

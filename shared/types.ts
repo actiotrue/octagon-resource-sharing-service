@@ -85,6 +85,7 @@ export interface NotificationDto {
 
 export interface AuthUserDto extends UserSummary {
   role: UserRole
+  calendarToken: string | null
 }
 
 export interface BookingCreatedDto {
@@ -147,6 +148,7 @@ export interface MyEventBookingDto {
 export interface MyEventDto {
   id: string
   title: string
+  organizerId: string
   organizerName: string
   comment: string | null
   status: EventStatus

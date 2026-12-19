@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { createError, getRouterParam, setHeader } from 'h3'
 import { db } from '../../../db'
 import { bookings, eventParticipants, events, resources } from '../../../db/schema'
@@ -58,6 +58,7 @@ export default defineEventHandler(async (event): Promise<string> => {
         and(
           eq(eventParticipants.eventId, row.eventId),
           eq(eventParticipants.userId, user.id),
+          ne(eventParticipants.status, 'declined'),
         ),
       )
       .limit(1)

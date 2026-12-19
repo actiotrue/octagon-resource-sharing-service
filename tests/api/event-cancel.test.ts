@@ -163,4 +163,38 @@ describe('Отмена мероприятия', () => {
     const cancelByOrganizer = await organizer.client.delete(`/api/events/${event.id}`)
     expect(cancelByOrganizer.status).toBe(200)
   })
+
+  it('не оставляет подтверждённых броней при одновременной отмене и добавлении ресурса', async () => {
+    const organizer = await registerUser({ name: 'Организатор гонки' })
+    const resource = await createResource({ type: 'space', name: 'Зал гонки' })
+    const date = futureDate(4)
+
+    for (let index = 0; index < 8; index += 1) {
+      const event = await createEventAs(organizer.client, { title: `Гонка ${index}` })
+
+      const [cancelResponse, addResponse] = await Promise.all([
+        organizer.client.delete(`/api/events/${event.id}`),
+        organizer.client.post(`/api/events/${event.id}/bookings`, {
+          resourceId: resource.id,
+          date,
+          startHour: 8 + (index % 10),
+          endHour: 9 + (index % 10),
+        }),
+      ])
+
+      expect(cancelResponse.status).toBe(200)
+      expect([201, 409]).toContain(addResponse.status)
+
+      if (addResponse.status === 409) {
+        expect(errorData(addResponse)?.code).toBe('EVENT_CANCELLED')
+      }
+
+      const events = await organizer.client.get<MyEventsResponse>('/api/events')
+      const cancelledEvent = events.data.cancelled.find((item) => item.id === event.id)
+      expect(cancelledEvent).toBeDefined()
+      expect(cancelledEvent!.bookings.every((booking) => booking.status === 'cancelled')).toBe(
+        true,
+      )
+    }
+  })
 })

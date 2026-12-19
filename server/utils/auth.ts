@@ -17,6 +17,7 @@ interface UserRow {
   email: string
   role: 'user' | 'admin'
   avatarUrl: string | null
+  calendarToken: string | null
 }
 
 function sessionConfig(event: H3Event) {
@@ -57,6 +58,7 @@ function toAuthUser(user: UserRow): AuthUserDto {
     email: user.email,
     role: user.role,
     avatarUrl: user.avatarUrl,
+    calendarToken: user.calendarToken,
   }
 }
 
@@ -85,6 +87,7 @@ export async function getOptionalUser(event: H3Event): Promise<AuthUserDto | nul
       email: users.email,
       role: users.role,
       avatarUrl: users.avatarUrl,
+      calendarToken: users.calendarToken,
     })
     .from(users)
     .where(eq(users.id, userId))

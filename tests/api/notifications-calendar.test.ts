@@ -93,13 +93,17 @@ describe('Уведомления и календарь', () => {
   it('отдаёт ICS брони с проверкой доступа и переводит время из Asia/Irkutsk в UTC', async () => {
     const organizer = await registerUser({ name: 'Организатор' })
     const participant = await registerUser({ name: 'Участник' })
+    const declinedParticipant = await registerUser({ name: 'Отклонившийся' })
     const stranger = await registerUser({ name: 'Посторонний' })
     const admin = await registerAdmin()
 
     const event = await createEventAs(organizer.client, {
       title: 'Съёмка, тест',
-      participantIds: [participant.user.id],
+      participantIds: [participant.user.id, declinedParticipant.user.id],
     })
+    expect(
+      (await declinedParticipant.client.post(`/api/invitations/${event.id}/decline`)).status,
+    ).toBe(200)
     const resource = await createResource({
       type: 'space',
       name: 'Зал А',
@@ -149,6 +153,10 @@ describe('Уведомления и календарь', () => {
     expect(forbidden.status).toBe(403)
     expect(errorData(forbidden)?.code).toBe('FORBIDDEN')
 
+    const declinedAccess = await declinedParticipant.client.get(path)
+    expect(declinedAccess.status).toBe(403)
+    expect(errorData(declinedAccess)?.code).toBe('FORBIDDEN')
+
     const invalidId = await organizer.client.get('/api/calendar/booking/not-a-uuid')
     expect(invalidId.status).toBe(400)
     expect(errorData(invalidId)?.code).toBe('INVALID_BOOKING_ID')
@@ -159,5 +167,96 @@ describe('Уведомления и календарь', () => {
     const afterRemove = await organizer.client.get(path)
     expect(afterRemove.status).toBe(404)
     expect(errorData(afterRemove)?.code).toBe('BOOKING_NOT_FOUND')
+  })
+
+  it('отдаёт персональный ICS-фид по токену без сессии и фильтрует чужие и отменённые брони', async () => {
+    const organizer = await registerUser({ name: 'Организатор фида' })
+    const participant = await registerUser({ name: 'Участник фида' })
+    const declinedParticipant = await registerUser({ name: 'Отклонившийся фида' })
+    const stranger = await registerUser({ name: 'Посторонний фида' })
+
+    expect(organizer.user.calendarToken).toBeTruthy()
+
+    const event = await createEventAs(organizer.client, {
+      title: 'Фид мероприятий',
+      participantIds: [participant.user.id, declinedParticipant.user.id],
+    })
+    expect((await participant.client.post(`/api/invitations/${event.id}/accept`)).status).toBe(
+      200,
+    )
+    expect(
+      (await declinedParticipant.client.post(`/api/invitations/${event.id}/decline`)).status,
+    ).toBe(200)
+
+    const resource = await createResource({ type: 'space', name: 'Зал фида' })
+    const booking = await addBookingAs(organizer.client, event.id, {
+      resourceId: resource.id,
+      date: futureDate(4),
+      startHour: 9,
+      endHour: 11,
+    })
+
+    const removedResource = await createResource({ type: 'equipment', name: 'Камера фида' })
+    const removedBooking = await addBookingAs(organizer.client, event.id, {
+      resourceId: removedResource.id,
+      date: futureDate(6),
+      startHour: 12,
+      endHour: 13,
+    })
+    expect(
+      (await organizer.client.delete(`/api/bookings/${removedBooking.booking.id}`)).status,
+    ).toBe(200)
+
+    const strangerEvent = await createEventAs(stranger.client, { title: 'Чужое мероприятие' })
+    const strangerBooking = await addBookingAs(stranger.client, strangerEvent.id, {
+      resourceId: resource.id,
+      date: futureDate(7),
+      startHour: 10,
+      endHour: 11,
+    })
+
+    const guest = new TestClient()
+    const guestFeed = await guest.get<string>(
+      `/api/calendar/${organizer.user.calendarToken}.ics`,
+    )
+    expect(guestFeed.status).toBe(200)
+    expect(guestFeed.headers.get('content-type')).toContain('text/calendar')
+    expect(guestFeed.data.match(/BEGIN:VEVENT/g) ?? []).toHaveLength(1)
+    expect(guestFeed.data).toContain(`UID:booking-${booking.booking.id}@sbr.local`)
+    expect(guestFeed.data).not.toContain(`UID:booking-${removedBooking.booking.id}@sbr.local`)
+    expect(guestFeed.data).not.toContain(
+      `UID:booking-${strangerBooking.booking.id}@sbr.local`,
+    )
+
+    const participantFeed = await guest.get<string>(
+      `/api/calendar/${participant.user.calendarToken}.ics`,
+    )
+    expect(participantFeed.status).toBe(200)
+    expect(participantFeed.data).toContain(`UID:booking-${booking.booking.id}@sbr.local`)
+
+    const declinedFeed = await guest.get<string>(
+      `/api/calendar/${declinedParticipant.user.calendarToken}.ics`,
+    )
+    expect(declinedFeed.status).toBe(200)
+    expect(declinedFeed.data).not.toContain('BEGIN:VEVENT')
+
+    const strangerFeed = await guest.get<string>(
+      `/api/calendar/${stranger.user.calendarToken}.ics`,
+    )
+    expect(strangerFeed.status).toBe(200)
+    expect(strangerFeed.data).toContain(`UID:booking-${strangerBooking.booking.id}@sbr.local`)
+    expect(strangerFeed.data).not.toContain(`UID:booking-${booking.booking.id}@sbr.local`)
+
+    const withoutExtension = await guest.get<string>(
+      `/api/calendar/${organizer.user.calendarToken}`,
+    )
+    expect(withoutExtension.status).toBe(200)
+    expect(withoutExtension.data).toContain('BEGIN:VCALENDAR')
+
+    for (const invalidToken of ['invalid-token', 'x'.repeat(16)]) {
+      const notFound = await guest.get(`/api/calendar/${invalidToken}.ics`)
+      expect(notFound.status).toBe(404)
+      expect(errorData(notFound)?.code).toBe('CALENDAR_NOT_FOUND')
+    }
   })
 })

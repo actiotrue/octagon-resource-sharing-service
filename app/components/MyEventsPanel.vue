@@ -44,6 +44,18 @@ const loadErrorMessage = computed(() =>
     : null,
 )
 
+function handleWindowFocus() {
+  void refresh()
+}
+
+onMounted(() => {
+  window.addEventListener('focus', handleWindowFocus)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', handleWindowFocus)
+})
+
 const groups = computed(() => [
   {
     key: 'active',
@@ -213,7 +225,7 @@ async function confirmRemoveBooking() {
                     <UiTag v-if="item.status === 'cancelled'" variant="danger">
                       {{ EVENT_STATUS_LABELS.cancelled }}
                     </UiTag>
-                    <UiTag v-if="item.organizerName !== user?.name" variant="outline">
+                    <UiTag v-if="item.organizerId !== user?.id" variant="outline">
                       Организатор: {{ item.organizerName }}
                     </UiTag>
                   </div>

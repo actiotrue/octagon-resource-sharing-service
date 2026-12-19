@@ -6,23 +6,34 @@ export function useNotifications() {
   const loading = useState<boolean>('notifications-loading', () => false)
   const loaded = useState<boolean>('notifications-loaded', () => false)
   const requestFetch = useRequestFetch()
+  let requestSequence = 0
 
   async function fetchNotifications(force = false): Promise<void> {
     if (loading.value || (loaded.value && !force)) {
       return
     }
 
+    const sequence = ++requestSequence
     loading.value = true
 
     try {
       const response = await requestFetch<NotificationsResponse>('/api/notifications')
+
+      if (sequence !== requestSequence) {
+        return
+      }
+
       items.value = response.items
       unreadCount.value = response.unreadCount
       loaded.value = true
     } catch (error) {
-      console.error('Не удалось загрузить уведомления', error)
+      if (sequence === requestSequence) {
+        console.error('Не удалось загрузить уведомления', error)
+      }
     } finally {
-      loading.value = false
+      if (sequence === requestSequence) {
+        loading.value = false
+      }
     }
   }
 
@@ -68,8 +79,10 @@ export function useNotifications() {
   }
 
   function reset(): void {
+    requestSequence += 1
     items.value = []
     unreadCount.value = 0
+    loading.value = false
     loaded.value = false
   }
 

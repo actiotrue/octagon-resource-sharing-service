@@ -21,14 +21,70 @@ const emit = defineEmits<{
 const titleId = useId()
 const panel = ref<HTMLElement | null>(null)
 let previousOverflow = ''
+let previousActive: HTMLElement | null = null
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
 
 function close() {
   emit('update:open', false)
 }
 
+function trapTab(event: KeyboardEvent) {
+  const container = panel.value
+
+  if (!container) {
+    return
+  }
+
+  const focusable = Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter((element) => element.tabIndex >= 0)
+
+  if (focusable.length === 0) {
+    event.preventDefault()
+    container.focus()
+    return
+  }
+
+  const first = focusable[0]!
+  const last = focusable.at(-1)!
+  const active = document.activeElement
+  const inside = active instanceof Node && container.contains(active)
+
+  if (event.shiftKey) {
+    if (!inside || active === first || active === container) {
+      event.preventDefault()
+      last.focus()
+    }
+    return
+  }
+
+  if (!inside || active === last || active === container) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.open) {
+  if (!props.open) {
+    return
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
     close()
+    return
+  }
+
+  if (event.key === 'Tab') {
+    trapTab(event)
   }
 }
 
@@ -42,10 +98,18 @@ watch(
     if (value) {
       previousOverflow = document.body.style.overflow
       document.body.style.overflow = 'hidden'
+      previousActive =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
       await nextTick()
       panel.value?.focus()
     } else {
       document.body.style.overflow = previousOverflow
+
+      if (previousActive && document.contains(previousActive)) {
+        previousActive.focus()
+      }
+
+      previousActive = null
     }
   },
 )
@@ -59,6 +123,12 @@ onBeforeUnmount(() => {
 
   if (import.meta.client && props.open) {
     document.body.style.overflow = previousOverflow
+
+    if (previousActive && document.contains(previousActive)) {
+      previousActive.focus()
+    }
+
+    previousActive = null
   }
 })
 </script>

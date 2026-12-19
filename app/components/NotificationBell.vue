@@ -61,14 +61,22 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
+function handleWindowFocus() {
+  if (user.value) {
+    void fetchNotifications(true)
+  }
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', handleClickOutside)
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('focus', handleWindowFocus)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleClickOutside)
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('focus', handleWindowFocus)
 })
 </script>
 

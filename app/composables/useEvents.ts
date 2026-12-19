@@ -4,11 +4,15 @@ import type {
   MyEventsResponse,
 } from '~~/shared/types'
 
+export function myEventsKey(userId?: string | null): string {
+  return `my-events-${userId ?? 'guest'}`
+}
+
 export async function useEvents() {
   const { user } = useAuth()
   const requestFetch = useRequestFetch()
   const { data, status, error, refresh } = await useAsyncData(
-    () => `my-events-${user.value?.id ?? 'guest'}`,
+    () => myEventsKey(user.value?.id),
     () => requestFetch<MyEventsResponse>('/api/events'),
     { default: () => ({ active: [], cancelled: [] }) },
   )

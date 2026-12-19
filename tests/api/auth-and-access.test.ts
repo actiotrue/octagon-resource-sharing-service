@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AuthUserDto, AvailabilityDto, ResourceDto } from '../../shared/types'
 import { errorData, loginUser, registerUser, TestClient } from '../helpers/api'
 import { createResource, closeDb, resetDatabase } from '../helpers/db'
-import { futureDate } from '../helpers/dates'
+import { futureDate, pastDate } from '../helpers/dates'
 
 beforeEach(resetDatabase)
 afterAll(closeDb)
@@ -73,6 +73,13 @@ describe('Аутентификация и общий доступ', () => {
     expect(availability.data.slots).toHaveLength(12)
     expect(availability.data.slots.every((slot) => slot.available)).toBe(true)
     expect(availability.data.bookedHours).toEqual([])
+
+    const pastAvailability = await guest.get<AvailabilityDto>(
+      `/api/resources/${active.id}/availability?date=${pastDate(2)}`,
+    )
+    expect(pastAvailability.status).toBe(200)
+    expect(pastAvailability.data.bookedHours).toEqual([])
+    expect(pastAvailability.data.slots.every((slot) => !slot.available)).toBe(true)
 
     for (const path of ['/api/events', '/api/invitations', '/api/notifications', '/api/users']) {
       const response = await guest.get(path)

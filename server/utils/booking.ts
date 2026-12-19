@@ -5,11 +5,12 @@ import {
   bookingSlots,
   bookings,
   eventParticipants,
+  events,
   notifications,
   resources,
 } from '../db/schema'
 import { apiError, isSlotConflict } from './appError'
-import { assertCanManageEvent, getEventAccess } from './events'
+import { getEventAccess } from './events'
 import { buildBookingCalendarLinks } from './ics'
 import { formatHour, getHoursInRange, isValidSlotRange } from './slots'
 import { getDatePartsInTimezone, isPastBooking } from './time'
@@ -121,16 +122,71 @@ export async function addResourceToEvent(
   input: AddResourceToEventInput,
 ): Promise<BookingCreatedDto> {
   const hours = assertBookingInput(input)
-  const access = await assertCanManageEvent(input.eventId, input.actorId)
-
-  if (access.event.status !== 'active') {
-    apiError(409, 'EVENT_CANCELLED', 'Мероприятие отменено')
-  }
 
   await assertSlotsAvailable(input.resourceId, input.date, hours)
 
   try {
     return await db.transaction(async (tx) => {
+      // Блокируем строку мероприятия: отмена мероприятия и добавление ресурса
+      // сериализуются, поэтому подтверждённая бронь не появится на отменённом
+      // мероприятии.
+      const [eventRow] = await tx
+        .select({
+          id: events.id,
+          title: events.title,
+          organizerId: events.organizerId,
+          status: events.status,
+        })
+        .from(events)
+        .where(eq(events.id, input.eventId))
+        .for('update')
+        .limit(1)
+
+      if (!eventRow) {
+        apiError(404, 'EVENT_NOT_FOUND', 'Мероприятие не найдено')
+      }
+
+      let canManage = false
+
+      if (eventRow.organizerId === input.actorId) {
+        canManage = eventRow.status === 'active'
+      } else {
+        const [participant] = await tx
+          .select({
+            role: eventParticipants.role,
+            status: eventParticipants.status,
+          })
+          .from(eventParticipants)
+          .where(
+            and(
+              eq(eventParticipants.eventId, input.eventId),
+              eq(eventParticipants.userId, input.actorId),
+            ),
+          )
+          .limit(1)
+
+        if (!participant || participant.status === 'declined') {
+          apiError(403, 'FORBIDDEN', 'Нет доступа к этому мероприятию')
+        }
+
+        canManage =
+          participant.role === 'responsible' &&
+          participant.status === 'accepted' &&
+          eventRow.status === 'active'
+      }
+
+      if (!canManage) {
+        if (eventRow.status !== 'active') {
+          apiError(409, 'EVENT_CANCELLED', 'Мероприятие отменено')
+        }
+
+        apiError(
+          403,
+          'FORBIDDEN',
+          'Управлять мероприятием могут только организатор и ответственные',
+        )
+      }
+
       const [resource] = await tx
         .select({
           id: resources.id,
@@ -183,7 +239,7 @@ export async function addResourceToEvent(
         )
 
       const recipientIds = new Set<string>(participants.map((item) => item.userId))
-      recipientIds.add(access.event.organizerId)
+      recipientIds.add(eventRow.organizerId)
       recipientIds.delete(input.actorId)
 
       if (recipientIds.size > 0) {
@@ -195,8 +251,8 @@ export async function addResourceToEvent(
             eventId: input.eventId,
             bookingId: booking.id,
             type: 'booking_created' as const,
-            title: `Ресурс добавлен: ${access.event.title}`,
-            body: `К мероприятию «${access.event.title}» добавлен ресурс «${resource.name}» на ${input.date}, ${timeLabel}.`,
+            title: `Ресурс добавлен: ${eventRow.title}`,
+            body: `К мероприятию «${eventRow.title}» добавлен ресурс «${resource.name}» на ${input.date}, ${timeLabel}.`,
           })),
         )
       }
@@ -217,7 +273,7 @@ export async function addResourceToEvent(
 
       const calendar = buildBookingCalendarLinks({
         bookingId: booking.id,
-        title: access.event.title,
+        title: eventRow.title,
         resourceName: resource.name,
         location: resource.location,
         comment: booking.comment,
@@ -228,7 +284,7 @@ export async function addResourceToEvent(
 
       return {
         booking: bookingDto,
-        event: { id: access.event.id, title: access.event.title },
+        event: { id: eventRow.id, title: eventRow.title },
         resource: { id: resource.id, name: resource.name, type: resource.type },
         hours,
         ...calendar,

@@ -124,17 +124,21 @@ function buildDescription(input: BookingCalendarInput): string {
   return lines.join('\n')
 }
 
-export function buildBookingIcs(input: BookingCalendarInput): string {
+const CALENDAR_HEADER = [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//SBR//Resource Booking//RU',
+  'CALSCALE:GREGORIAN',
+  'METHOD:PUBLISH',
+  `X-WR-TIMEZONE:${APP_TIMEZONE}`,
+]
+
+function buildVeventLines(input: BookingCalendarInput): string[] {
   const start = zonedDateTimeToUtc(input.date, input.startHour)
   const end = zonedDateTimeToUtc(input.date, input.endHour)
   const stamp = formatUtcCompact(new Date())
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//SBR//Resource Booking//RU',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    `X-WR-TIMEZONE:${APP_TIMEZONE}`,
+
+  return [
     'BEGIN:VEVENT',
     `UID:booking-${input.bookingId}@sbr.local`,
     `DTSTAMP:${stamp}`,
@@ -145,10 +149,29 @@ export function buildBookingIcs(input: BookingCalendarInput): string {
     ...(input.location ? [`LOCATION:${escapeIcsText(input.location)}`] : []),
     'STATUS:CONFIRMED',
     'END:VEVENT',
+  ]
+}
+
+function renderCalendar(lines: string[], extraHeaderLines: string[] = []): string {
+  const allLines = [
+    ...CALENDAR_HEADER,
+    ...extraHeaderLines,
+    ...lines,
     'END:VCALENDAR',
   ]
 
-  return `${lines.map(foldLine).join('\r\n')}\r\n`
+  return `${allLines.map(foldLine).join('\r\n')}\r\n`
+}
+
+export function buildBookingIcs(input: BookingCalendarInput): string {
+  return renderCalendar(buildVeventLines(input))
+}
+
+export function buildCalendarFeedIcs(bookings: BookingCalendarInput[]): string {
+  return renderCalendar(
+    bookings.flatMap((booking) => buildVeventLines(booking)),
+    ['X-WR-CALNAME:СБР — мои бронирования'],
+  )
 }
 
 export function buildGoogleCalendarUrl(input: BookingCalendarInput): string {

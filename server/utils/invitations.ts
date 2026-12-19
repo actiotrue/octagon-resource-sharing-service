@@ -32,6 +32,7 @@ export async function respondToInvitation(
           eq(eventParticipants.userId, user.id),
         ),
       )
+      .for('update')
       .limit(1)
 
     if (!participant) {
@@ -59,6 +60,7 @@ export async function respondToInvitation(
       })
       .from(events)
       .where(eq(events.id, eventId))
+      .for('update')
       .limit(1)
 
     if (!eventRow) {
@@ -77,15 +79,25 @@ export async function respondToInvitation(
       })
     }
 
-    await tx
+    const [updated] = await tx
       .update(eventParticipants)
       .set({ status, respondedAt: new Date() })
       .where(
         and(
           eq(eventParticipants.eventId, eventId),
           eq(eventParticipants.userId, user.id),
+          eq(eventParticipants.status, 'pending'),
         ),
       )
+      .returning({ userId: eventParticipants.userId })
+
+    if (!updated) {
+      throw createError({
+        statusCode: 409,
+        statusMessage: 'Приглашение уже обработано',
+        data: { code: 'INVITATION_ALREADY_RESPONDED', message: 'Приглашение уже обработано' },
+      })
+    }
 
     if (eventRow.organizerId !== user.id) {
       await tx.insert(notifications).values({

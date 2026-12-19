@@ -24,3 +24,11 @@ export function isPastBooking(
 ): boolean {
   return date < now.date || (date === now.date && endHour <= now.hour)
 }
+
+export function isSlotInPast(
+  date: string,
+  hour: number,
+  now = getDatePartsInTimezone(),
+): boolean {
+  return date < now.date || (date === now.date && hour <= now.hour)
+}

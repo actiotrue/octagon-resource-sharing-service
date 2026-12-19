@@ -33,7 +33,7 @@ const timeRangeLabel = computed(() => {
     <div v-if="result" class="booking-success">
       <p class="booking-success__lead">
         Ресурс «{{ result.resource.name }}» добавлен к мероприятию
-        «{{ result.event.title }}». Остальные участники получили уведомление.
+        «{{ result.event.title }}». Бронирование сохранено в списке ресурсов мероприятия.
       </p>
 
       <div class="booking-success__summary">

@@ -15,7 +15,7 @@
           target="_blank"
           aria-label="GitHub репозиторий"
         >
-          <Icon name="uil:github" size="32" />
+          <GithubMark />
         </a>
         <p class="app-shell__footer-right">Учебный проект · 2026</p>
       </div>

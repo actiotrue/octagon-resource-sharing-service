@@ -22,6 +22,20 @@ watch(
   { immediate: true },
 )
 
+function handleWindowFocus() {
+  if (user.value) {
+    void fetchInvitations(true)
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('focus', handleWindowFocus)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', handleWindowFocus)
+})
+
 function formatTime(startHour: number, endHour: number): string {
   const from = String(startHour).padStart(2, '0')
   const to = String(endHour).padStart(2, '0')
