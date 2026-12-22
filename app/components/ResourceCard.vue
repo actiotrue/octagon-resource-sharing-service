@@ -108,6 +108,10 @@ function openDetails() {
           <UiTag v-if="resource.location" variant="white">{{ resource.location }}</UiTag>
           <UiTag v-if="resource.capacity" variant="white">До {{ resource.capacity }} человек</UiTag>
         </div>
+        <p v-if="resource.responsibles?.length" class="resource-card__info-responsibles">
+          <span>Ответственные:</span>
+          {{ resource.responsibles.map((person) => person.name).join(', ') }}
+        </p>
       </div>
 
       <div class="resource-card__tabs" aria-label="Содержимое карточки">
@@ -293,6 +297,16 @@ function openDetails() {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
+}
+
+.resource-card__info-responsibles {
+  color: #314744;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.resource-card__info-responsibles span {
+  font-weight: 700;
 }
 
 .resource-card__body {

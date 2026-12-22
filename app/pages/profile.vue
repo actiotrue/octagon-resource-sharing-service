@@ -9,7 +9,7 @@ definePageMeta({
   middleware: 'auth',
 })
 
-const { user, logout } = useAuth()
+const { user, logout, isAdmin } = useAuth()
 const { show } = useNotice()
 const pending = ref(false)
 
@@ -50,6 +50,7 @@ async function handleLogout() {
       </div>
 
       <div class="profile-card__actions">
+        <UiButton v-if="isAdmin" to="/admin/resources">Управление ресурсами</UiButton>
         <UiButton to="/spaces" variant="secondary">К ресурсам</UiButton>
         <UiButton variant="outline" :disabled="pending" @click="handleLogout">
           {{ pending ? 'Выходим…' : 'Выйти' }}
