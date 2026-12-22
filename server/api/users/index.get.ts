@@ -1,4 +1,4 @@
-import { and, asc, ilike, ne, or } from 'drizzle-orm'
+import { and, asc, ilike, ne, or, type SQL } from 'drizzle-orm'
 import { db } from '../../db'
 import { users } from '../../db/schema'
 import type { UserSummary } from '../../../shared/types'
@@ -8,7 +8,11 @@ import { parseQuery, userSearchQuerySchema } from '../../utils/validation'
 export default defineEventHandler(async (event): Promise<UserSummary[]> => {
   const currentUser = await requireUser(event)
   const query = parseQuery(event, userSearchQuerySchema)
-  const conditions = [ne(users.id, currentUser.id)]
+  const conditions: SQL[] = []
+
+  if (query.includeSelf !== '1') {
+    conditions.push(ne(users.id, currentUser.id))
+  }
 
   if (query.q) {
     const pattern = `%${query.q}%`

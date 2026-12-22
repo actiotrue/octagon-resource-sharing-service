@@ -8,11 +8,13 @@ const props = withDefaults(
     placeholder?: string
     hint?: string
     excludeIds?: string[]
+    includeSelf?: boolean
   }>(),
   {
     placeholder: 'Поиск по имени или email',
     hint: '',
     excludeIds: () => [],
+    includeSelf: false,
   },
 )
 
@@ -38,8 +40,18 @@ async function loadUsers(query = ''): Promise<void> {
   loading.value = true
 
   try {
+    const params: Record<string, string> = {}
+
+    if (query.trim()) {
+      params.q = query.trim()
+    }
+
+    if (props.includeSelf) {
+      params.includeSelf = '1'
+    }
+
     const result = await $fetch<UserSummary[]>('/api/users', {
-      query: query.trim() ? { q: query.trim() } : undefined,
+      query: Object.keys(params).length > 0 ? params : undefined,
     })
 
     if (currentRequest === requestId) {

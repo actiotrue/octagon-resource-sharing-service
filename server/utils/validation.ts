@@ -40,10 +40,83 @@ export const isoDateSchema = z
 
 export const resourceTypeSchema = z.enum(RESOURCE_TYPES)
 
+const resourceNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Укажите название ресурса')
+  .max(160, 'Название ресурса слишком длинное')
+
+const resourceDescriptionSchema = z
+  .string()
+  .trim()
+  .max(2000, 'Описание ресурса слишком длинное')
+
+const resourceImageUrlSchema = z
+  .string()
+  .trim()
+  .max(500, 'Ссылка на изображение слишком длинная')
+  .refine(
+    (value) => value === '' || value.startsWith('/') || /^https?:\/\//i.test(value),
+    'Укажите URL изображения или путь, начинающийся с /',
+  )
+  .nullable()
+  .optional()
+
+const resourceLocationSchema = z
+  .string()
+  .trim()
+  .max(200, 'Локация слишком длинная')
+  .nullable()
+  .optional()
+
+const resourceCapacitySchema = z
+  .number()
+  .int('Вместимость должна быть целым числом')
+  .positive('Вместимость должна быть больше нуля')
+  .max(100000, 'Слишком большое значение вместимости')
+  .nullable()
+  .optional()
+
+const responsibleIdsSchema = z
+  .array(uuidSchema)
+  .max(50, 'Слишком много ответственных')
+  .optional()
+
+export const createResourceSchema = z.object({
+  type: resourceTypeSchema,
+  name: resourceNameSchema,
+  description: resourceDescriptionSchema.optional(),
+  imageUrl: resourceImageUrlSchema,
+  location: resourceLocationSchema,
+  capacity: resourceCapacitySchema,
+  isActive: z.boolean().optional(),
+  responsibleIds: responsibleIdsSchema,
+})
+
+export const updateResourceSchema = z
+  .object({
+    type: resourceTypeSchema.optional(),
+    name: resourceNameSchema.optional(),
+    description: resourceDescriptionSchema.optional(),
+    imageUrl: resourceImageUrlSchema,
+    location: resourceLocationSchema,
+    capacity: resourceCapacitySchema,
+    isActive: z.boolean().optional(),
+    responsibleIds: responsibleIdsSchema,
+  })
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: 'Нет полей для обновления',
+  })
+
+export const assignResourceResponsiblesSchema = z.object({
+  userIds: z.array(uuidSchema).max(50, 'Слишком много ответственных').default([]),
+})
+
 export const resourceListQuerySchema = z.object({
   type: resourceTypeSchema.optional(),
   q: z.string().trim().max(120).optional(),
   sort: z.enum(['name', 'name-desc', 'created']).default('name'),
+  status: z.enum(['active', 'inactive', 'all']).default('active'),
 })
 
 export const availabilityQuerySchema = z.object({
@@ -52,6 +125,7 @@ export const availabilityQuerySchema = z.object({
 
 export const userSearchQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
+  includeSelf: z.enum(['0', '1']).optional(),
 })
 
 const uuidListSchema = z.array(uuidSchema).max(50).default([])
