@@ -199,54 +199,56 @@ async function restoreResource(resource: ResourceDto) {
       восстановления.
     </p>
 
-    <div class="admin-resources__filters surface">
-      <label class="admin-resources__search">
-        <span class="visually-hidden">Поиск ресурсов</span>
-        <Icon name="material-symbols:search" />
-        <input
-          v-model="search"
-          type="search"
-          placeholder="Поиск по названию или описанию"
-          autocomplete="off"
-        />
-      </label>
-
-      <label class="admin-resources__select">
-        <span class="visually-hidden">Тип ресурса</span>
-        <select v-model="typeFilter">
-          <option value="">Все типы</option>
-          <option v-for="item in RESOURCE_TYPES" :key="item" :value="item">
-            {{ RESOURCE_TYPE_LABELS[item] }}
-          </option>
-        </select>
-        <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
-          <path
-            d="M1 1.5L6 6.5L11 1.5"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+    <div class="admin-resources__filters-wrap">
+      <div class="admin-resources__filters surface">
+        <label class="admin-resources__search">
+          <span class="visually-hidden">Поиск ресурсов</span>
+          <Icon name="material-symbols:search" />
+          <input
+            v-model="search"
+            type="search"
+            placeholder="Поиск по названию или описанию"
+            autocomplete="off"
           />
-        </svg>
-      </label>
+        </label>
 
-      <label class="admin-resources__select">
-        <span class="visually-hidden">Статус ресурса</span>
-        <select v-model="statusFilter">
-          <option value="all">Все статусы</option>
-          <option value="active">Активные</option>
-          <option value="inactive">В архиве</option>
-        </select>
-        <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
-          <path
-            d="M1 1.5L6 6.5L11 1.5"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </label>
+        <label class="admin-resources__select">
+          <span class="visually-hidden">Тип ресурса</span>
+          <select v-model="typeFilter">
+            <option value="">Все типы</option>
+            <option v-for="item in RESOURCE_TYPES" :key="item" :value="item">
+              {{ RESOURCE_TYPE_LABELS[item] }}
+            </option>
+          </select>
+          <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
+            <path
+              d="M1 1.5L6 6.5L11 1.5"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </label>
+
+        <label class="admin-resources__select">
+          <span class="visually-hidden">Статус ресурса</span>
+          <select v-model="statusFilter">
+            <option value="all">Все статусы</option>
+            <option value="active">Активные</option>
+            <option value="inactive">В архиве</option>
+          </select>
+          <svg viewBox="0 0 12 8" fill="none" aria-hidden="true">
+            <path
+              d="M1 1.5L6 6.5L11 1.5"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </label>
+      </div>
     </div>
 
     <div class="admin-resources__meta">
@@ -345,7 +347,7 @@ async function restoreResource(resource: ResourceDto) {
       </li>
     </ul>
 
-    <ResourceForm
+    <AdminResourceForm
       v-model:open="formOpen"
       :resource="editingResource"
       @saved="handleSaved"
@@ -387,12 +389,32 @@ async function restoreResource(resource: ResourceDto) {
   line-height: 1.5;
 }
 
+.admin-resources__filters-wrap {
+  container-type: inline-size;
+}
+
 .admin-resources__filters {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) 220px 200px;
   gap: 12px;
   align-items: center;
   padding: 14px;
+}
+
+@container (max-width: 700px) {
+  .admin-resources__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-resources__search {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 440px) {
+  .admin-resources__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-resources__search {
@@ -650,16 +672,6 @@ async function restoreResource(resource: ResourceDto) {
   min-width: 130px;
 }
 
-@media (max-width: 760px) {
-  .admin-resources__filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .admin-resources__search {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 640px) {
   .admin-resource {
     grid-template-columns: 84px minmax(0, 1fr);
@@ -681,10 +693,6 @@ async function restoreResource(resource: ResourceDto) {
 }
 
 @media (max-width: 480px) {
-  .admin-resources__filters {
-    grid-template-columns: 1fr;
-  }
-
   .admin-resource {
     grid-template-columns: 1fr;
   }
