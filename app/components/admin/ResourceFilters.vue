@@ -20,6 +20,7 @@ const status = defineModel<ResourceStatusFilter>('status', { required: true })
         <input
           v-model="search"
           type="search"
+          maxlength="120"
           placeholder="Поиск по названию или описанию"
           autocomplete="off"
         />

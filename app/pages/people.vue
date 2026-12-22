@@ -67,11 +67,6 @@ const countLabel = computed(() => {
             <path d="M1 1.5L6 6.5L11 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </label>
-
-        <!-- <UiButton variant="secondary" class="people-add" @click="handleAdd">
-          Добавить
-          <span aria-hidden="true">+</span>
-        </UiButton> -->
       </div>
 
       <div class="people-meta">
@@ -119,7 +114,7 @@ const countLabel = computed(() => {
 <style scoped>
 .people-toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 250px auto;
+  grid-template-columns: minmax(220px, 1fr) 250px;
   gap: 12px;
   align-items: center;
 }
@@ -194,10 +189,6 @@ const countLabel = computed(() => {
   height: 7px;
   color: var(--color-muted);
   pointer-events: none;
-}
-
-.people-add {
-  min-height: 44px;
 }
 
 .people-meta {
@@ -303,29 +294,17 @@ const countLabel = computed(() => {
 
 @media (max-width: 720px) {
   .people-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .people-sort {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .people-add {
-    grid-column: 2;
-    grid-row: 1;
+    grid-column: auto;
   }
 }
 
 @media (max-width: 480px) {
   .people-toolbar {
     grid-template-columns: 1fr;
-  }
-
-  .people-add,
-  .people-sort {
-    grid-column: auto;
-    grid-row: auto;
   }
 
   .person-skeleton {

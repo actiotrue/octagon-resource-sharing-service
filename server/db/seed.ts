@@ -11,6 +11,7 @@ import {
   users,
 } from './schema'
 import { hashPassword } from '../utils/password'
+import { getDatePartsInTimezone } from '../utils/time'
 
 const ids = {
   users: {
@@ -58,9 +59,11 @@ function getAdminCredentials(): { email: string; password: string } {
 }
 
 function tomorrow(): string {
-  const date = new Date()
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
+  const { date } = getDatePartsInTimezone()
+  const [year, month, day] = date.split('-').map(Number)
+  const next = new Date(Date.UTC(year!, month! - 1, day! + 1))
+
+  return next.toISOString().slice(0, 10)
 }
 
 async function seed() {
