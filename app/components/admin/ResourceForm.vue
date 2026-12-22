@@ -25,15 +25,13 @@ const name = ref('')
 const description = ref('')
 const imageUrl = ref('')
 const location = ref('')
-const capacity = ref('')
+const capacity = ref<string | number>('')
 const responsibles = ref<UserSummary[]>([])
 const errorMessage = ref('')
 const submitting = ref(false)
-const imageFailed = ref(false)
 
 const isEdit = computed(() => Boolean(props.resource))
 const dialogTitle = computed(() => (isEdit.value ? 'Редактирование ресурса' : 'Новый ресурс'))
-const previewUrl = computed(() => imageUrl.value.trim())
 const submitLabel = computed(() => {
   if (submitting.value) {
     return isEdit.value ? 'Сохраняем…' : 'Создаём…'
@@ -42,9 +40,9 @@ const submitLabel = computed(() => {
   return isEdit.value ? 'Сохранить изменения' : 'Создать ресурс'
 })
 
-watch(previewUrl, () => {
-  imageFailed.value = false
-})
+function getCapacityText(): string {
+  return String(capacity.value ?? '').trim()
+}
 
 function resetForm() {
   const resource = props.resource
@@ -58,7 +56,6 @@ function resetForm() {
   responsibles.value = resource?.responsibles ? [...resource.responsibles] : []
   errorMessage.value = ''
   submitting.value = false
-  imageFailed.value = false
 }
 
 watch(
@@ -93,7 +90,7 @@ function validateForm(): string | null {
     return 'Укажите URL изображения (http:// или https://) или путь, начинающийся с /.'
   }
 
-  const capacityText = capacity.value.trim()
+  const capacityText = getCapacityText()
 
   if (capacityText) {
     const parsedCapacity = Number(capacityText)
@@ -120,7 +117,7 @@ async function submit() {
     return
   }
 
-  const capacityText = capacity.value.trim()
+  const capacityText = getCapacityText()
   const payload = {
     type: type.value,
     name: name.value.trim(),
@@ -204,33 +201,21 @@ async function submit() {
         />
       </label>
 
-      <div class="resource-form__media-row">
-        <label class="form-field">
-          <span class="form-label">Изображение (URL или путь)</span>
-          <input
-            v-model="imageUrl"
-            class="form-input"
-            type="text"
-            name="imageUrl"
-            maxlength="500"
-            placeholder="https://… или /images/space.jpg"
-          />
-          <span class="form-hint">
-            Можно указать ссылку на изображение или путь к локальному файлу. Пустое поле —
-            плейсхолдер по типу ресурса.
-          </span>
-        </label>
-
-        <div class="resource-form__preview" aria-label="Превью изображения ресурса">
-          <img
-            v-if="previewUrl && !imageFailed"
-            :src="previewUrl"
-            alt="Превью изображения ресурса"
-            @error="imageFailed = true"
-          />
-          <ResourceMedia v-else :type="type" :name="name.trim() || 'Ресурс'" :image-url="null" />
-        </div>
-      </div>
+      <label class="form-field">
+        <span class="form-label">Изображение (URL или путь)</span>
+        <input
+          v-model="imageUrl"
+          class="form-input"
+          type="text"
+          name="imageUrl"
+          maxlength="500"
+          placeholder="https://… или /images/space.jpg"
+        />
+        <span class="form-hint">
+          Можно указать ссылку на изображение или путь к локальному файлу. Пустое поле —
+          плейсхолдер по типу ресурса.
+        </span>
+      </label>
 
       <div class="form-row">
         <label class="form-field">
@@ -287,30 +272,6 @@ async function submit() {
   resize: vertical;
 }
 
-.resource-form__media-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 148px;
-  gap: 14px;
-  align-items: start;
-}
-
-.resource-form__preview {
-  height: 112px;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--color-sage-100);
-}
-
-.resource-form__preview img,
-.resource-form__preview :deep(.resource-media) {
-  width: 100%;
-  height: 100%;
-}
-
-.resource-form__preview img {
-  object-fit: cover;
-}
-
 .resource-form__actions {
   display: flex;
   flex-wrap: wrap;
@@ -321,16 +282,6 @@ async function submit() {
 
 .resource-form__actions :deep(.ui-button) {
   min-width: 150px;
-}
-
-@media (max-width: 640px) {
-  .resource-form__media-row {
-    grid-template-columns: 1fr;
-  }
-
-  .resource-form__preview {
-    height: 140px;
-  }
 }
 
 @media (max-width: 560px) {

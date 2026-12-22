@@ -15,6 +15,8 @@ export interface UserSummary {
   avatarUrl?: string | null
 }
 
+export type ResourceStatusFilter = 'active' | 'inactive' | 'all'
+
 export interface ResourceDto {
   id: string
   type: ResourceType
